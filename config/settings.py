@@ -255,11 +255,12 @@ JPLTAG_PAQUETES_EN_PARALELO = env.int("JPLTAG_PAQUETES_EN_PARALELO", default=1)
 # PDF, al menos 240 s con PDF), y el total debe quedar bajo los 7 min de
 # generacion.CORRIDA_INTERRUMPIDA_TRAS.
 JPLTAG_SEGUNDOS_POR_PAQUETE = env.int("JPLTAG_SEGUNDOS_POR_PAQUETE", default=120)
-# «También en PDF» al generar: además del Word, el PDF de cada paquete,
-# convertido con LibreOffice. Apagado por defecto porque pide más memoria
-# para el worker (1,5 GB aun con un paquete a la vez: ver DESPLIEGUE.md);
-# activarlo junto con JPLTAG_WORKER_MEM. Sin LibreOffice en la imagen la
-# opción tampoco se ofrece.
+# Cartas en PDF: cada paquete se entrega en PDF, convertido con
+# LibreOffice desde su Word (que solo se entrega si ese PDF no salió).
+# Apagado por defecto porque pide más memoria para el worker (1,5 GB aun
+# con un paquete a la vez: ver DESPLIEGUE.md); activarlo junto con
+# JPLTAG_WORKER_MEM. Apagado, o sin LibreOffice en la imagen, las cartas
+# salen en Word y la generación lo avisa.
 JPLTAG_PDF_ACTIVO = env.bool("JPLTAG_PDF_ACTIVO", default=False)
 JPLTAG_SOFFICE = env.str("JPLTAG_SOFFICE", default="soffice")
 # Agenda de audiencias en las cartas. Apagada mientras la nómina no traiga

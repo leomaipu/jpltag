@@ -163,8 +163,6 @@ class SolicitudGeneracion:
     # primera fecha de `fechas_tanda`, las siguientes a la segunda, etc.
     fechas_tanda: list = field(default_factory=list)
     cartas_por_fecha: int = 0
-    # Además del Word, el PDF de cada paquete (los lectores no dejan editarlo).
-    con_pdf: bool = False
 
     def __post_init__(self):
         if self.archivo_nomina is not None and not self.nombre_nomina:
@@ -699,7 +697,6 @@ def _escribir_trabajo(carpeta_abs, incluidos, slots, solicitud):
         "cargo_firma": solicitud.cargo_firma,
         "fecha_sentencia": solicitud.fecha_sentencia.isoformat() if solicitud.fecha_sentencia else None,
         "n_cartas_paquete": solicitud.n_cartas_paquete,
-        "con_pdf": solicitud.con_pdf,
     }
     temporal = carpeta_abs / f"{TRABAJO}.tmp"
     temporal.write_text(json.dumps(trabajo, ensure_ascii=False), encoding="utf-8")
@@ -709,8 +706,6 @@ def _escribir_trabajo(carpeta_abs, incluidos, slots, solicitud):
 def _leer_trabajo(carpeta_abs):
     trabajo = json.loads((carpeta_abs / TRABAJO).read_text(encoding="utf-8"))
     trabajo["slots"] = {pat: tuple(slot) for pat, slot in trabajo["slots"].items()}
-    # Las corridas que quedaron en cola antes de que existiera el PDF no lo traen.
-    trabajo.setdefault("con_pdf", False)
     if trabajo["fecha_sentencia"]:
         trabajo["fecha_sentencia"] = date.fromisoformat(trabajo["fecha_sentencia"])
     return trabajo
@@ -817,11 +812,10 @@ def pdf_disponible():
     return settings.JPLTAG_PDF_ACTIVO and conversion_disponible(settings.JPLTAG_SOFFICE)
 
 
-def _conversor_pdf(trabajo):
-    """El conversor a PDF de una corrida, o None si no se pidió —o si el
-    PDF se apagó en el servidor después de que la corrida entró a la cola
-    (por ejemplo, por memoria): en ese caso las cartas salen solo en Word."""
-    if not (trabajo["con_pdf"] and pdf_disponible()):
+def _conversor_pdf():
+    """El conversor a PDF, o None si el servidor no puede convertir (PDF
+    apagado o sin LibreOffice): en ese caso las cartas salen en Word."""
+    if not pdf_disponible():
         return None
     return ConversorLibreOffice(binario=settings.JPLTAG_SOFFICE)
 
@@ -867,9 +861,13 @@ def _es_mia(consulta, corrida):
     return consulta.filter(pk=corrida.pk, estado=GeneracionCartas.Estado.EN_CURSO, worker=corrida.worker)
 
 
-def _cerrar(corrida, *, devolver=None, archivos=(), **campos):
+def _cerrar(corrida, *, devolver=None, archivos=(), borrar=(), **campos):
     """Guarda el resultado, devuelve cupos y registra los archivos en una
-    sola transacción, y solo si la corrida sigue siendo de este worker."""
+    sola transacción, y solo si la corrida sigue siendo de este worker.
+    `borrar`: archivos que sobran una vez registrados (el Word de un paquete
+    que se entrega en PDF). Se borran antes de confirmar: si el proceso muere
+    ahí, la corrida sigue en curso y al retomarla se rehacen; borrarlos
+    después dejaría Word sin registrar si muriera tras confirmar."""
     with transaction.atomic():
         actual = _es_mia(GeneracionCartas.objects.select_for_update(), corrida).first()
         if actual is None:
@@ -881,6 +879,8 @@ def _cerrar(corrida, *, devolver=None, archivos=(), **campos):
         devolver_cupos(devolver or {})
         for ruta, tipo in archivos:
             _registrar_archivo(actual, ruta, tipo)
+        for ruta in borrar:
+            Path(ruta).unlink(missing_ok=True)
     corrida.refresh_from_db()
     _limpiar_trabajo(corrida, quitar_cartas=corrida.estado == GeneracionCartas.Estado.FALLIDO)
     return True
@@ -907,7 +907,7 @@ def ejecutar(corrida, al_latir=None):
             if al_latir:
                 al_latir()
 
-        conversor_pdf = _conversor_pdf(trabajo)
+        conversor_pdf = _conversor_pdf()
         resultado = generar_cartas_certificadas(
             incluidos, juzgado.slug, trabajo["slots"], trabajo["n_cartas_paquete"],
             _config_motor(juzgado, trabajo, corrida.tipo_carta),
@@ -945,16 +945,16 @@ def ejecutar(corrida, al_latir=None):
         avisos["errores_generando_lotes"] = resultado["errores"]
     if resultado["lotes_sin_pdf"]:
         avisos["lotes_sin_pdf"] = resultado["lotes_sin_pdf"]
-    if trabajo["con_pdf"] and conversor_pdf is None:
+    if conversor_pdf is None:
         avisos["pdf_apagado"] = True
         # Los PDF de una pasada anterior, cuando aún se convertía, no se entregan.
         for sobrante in (carpeta_abs / "cartas").glob("*.pdf"):
             sobrante.unlink(missing_ok=True)
+    paquetes, words_sobrantes = _paquetes_a_entregar(resultado, conversor_pdf)
     _cerrar(
         corrida, devolver=devueltos,
-        archivos=[(r, ArchivoGenerado.Tipo.CARTAS) for r in resultado["archivos"]]
-        + [(r, ArchivoGenerado.Tipo.CARTAS_PDF) for r in resultado["archivos_pdf"]]
-        + [(resultado["seguimiento"], ArchivoGenerado.Tipo.SEGUIMIENTO)],
+        archivos=paquetes + [(resultado["seguimiento"], ArchivoGenerado.Tipo.SEGUIMIENTO)],
+        borrar=words_sobrantes,
         estado=GeneracionCartas.Estado.CON_ERRORES if resultado["errores"] else GeneracionCartas.Estado.OK,
         avisos=avisos,
         patentes=sorted(set(incluidos) - set(resultado["patentes_fallidas"])),
@@ -962,3 +962,19 @@ def ejecutar(corrida, al_latir=None):
         lotes_hechos=total_lotes,
     )
     return corrida
+
+
+def _paquetes_a_entregar(resultado, conversor_pdf):
+    """([(ruta, tipo)] de los paquetes que se entregan, en orden de lote;
+    [Word que sobran]). Cada paquete se entrega en PDF; solo el paquete cuyo
+    PDF no salió (o todos, si el servidor no convierte) va en Word."""
+    pdfs = set(resultado["archivos_pdf"])
+    paquetes, sobrantes = [], []
+    for word in resultado["archivos"]:
+        pdf = conversor_pdf.ruta_de(word) if conversor_pdf is not None else None
+        if pdf in pdfs:
+            paquetes.append((pdf, ArchivoGenerado.Tipo.CARTAS_PDF))
+            sobrantes.append(word)
+        else:
+            paquetes.append((word, ArchivoGenerado.Tipo.CARTAS))
+    return paquetes, sobrantes

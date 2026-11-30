@@ -218,14 +218,16 @@ contenedor moría pasadas las 300 cartas).
 Controles al preparar:
 
 - **Tope por archivo:** hasta `JPLTAG_MAX_CARTAS_POR_ARCHIVO` cartas por
-  Word (50; «Cartas por paquete» parte ahí). Cada paquete se descarga como
-  `.docx` o comprimido en `.zip`.
-- **También en PDF** (opciones adicionales, si el servidor tiene
-  LibreOffice): cada paquete queda además en `.pdf`, con permisos
-  restringidos: se abre e imprime sin clave y los lectores de PDF no dejan
-  editarlo (`motor/pdf.py`). Dificulta la edición casual; no es una firma
-  electrónica ni impide que alguien con otra herramienta lo reescriba. Si
-  la conversión falla, el Word queda igual y se avisa.
+  paquete (50; «Cartas por paquete» parte ahí). Cada paquete se descarga
+  tal cual o comprimido en `.zip`.
+- **Siempre en PDF** (si el servidor tiene el PDF activo y LibreOffice):
+  cada paquete se entrega solo en `.pdf`, con permisos restringidos: se
+  abre e imprime sin clave y los lectores de PDF no dejan editarlo
+  (`motor/pdf.py`). Dificulta la edición casual; no es una firma
+  electrónica ni impide que alguien con otra herramienta lo reescriba. El
+  Word se arma para convertirlo y se borra; solo se entrega el Word del
+  paquete cuyo PDF no salió, y se avisa. Si el servidor no convierte,
+  todos salen en Word y también se avisa.
 
 Cómo se arman los paquetes lo decide un ejecutor
 (`motor/ejecucion_lotes.py`): en serie en el mismo proceso (pruebas, uso

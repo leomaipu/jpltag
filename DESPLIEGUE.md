@@ -165,7 +165,7 @@ GLITCHTIP_DSN                # opcional — vacío hasta crear el proyecto en Gl
 JPLTAG_MAX_CARTAS_POR_ARCHIVO # opcional — tope de cartas por archivo Word (50)
 JPLTAG_PAQUETES_EN_PARALELO  # opcional — paquetes que el worker arma a la vez (1)
 JPLTAG_SEGUNDOS_POR_PAQUETE  # opcional — plazo para armar el Word de un paquete (120)
-JPLTAG_PDF_ACTIVO            # opcional — True: ofrece «También en PDF» (pide JPLTAG_WORKER_MEM=1500m o más)
+JPLTAG_PDF_ACTIVO            # opcional — True: las cartas se entregan en PDF (pide JPLTAG_WORKER_MEM=1500m o más)
 JPLTAG_SOFFICE               # opcional — programa de LibreOffice para el PDF («soffice»)
 JPLTAG_LOG_NIVEL             # opcional — INFO por defecto
 JPLTAG_AGENDA_ACTIVA         # opcional — False: las cartas no usan la agenda (todas «a coordinar»)
@@ -273,13 +273,14 @@ acepta estas opciones y no bloquea el arranque con un DSN de prueba.
   `JPLTAG_SEGUNDOS_POR_PAQUETE=240`. Al detener el worker (`docker stop`)
   termina el paquete que primero acabe; los demás que estaban a medio
   armar se cortan y se rehacen al volver, y los terminados no se repiten.
-- **PDF** («También en PDF» al generar; apagado hasta poner
-  `JPLTAG_PDF_ACTIVO=True`): la imagen trae LibreOffice
+- **PDF** (cada paquete se entrega solo en PDF; apagado hasta poner
+  `JPLTAG_PDF_ACTIVO=True`, y mientras esté apagado las cartas salen en
+  Word con un aviso): la imagen trae LibreOffice
   Writer sin interfaz gráfica y las fuentes de reemplazo de las plantillas
   (Liberation, Caladea, Carlito). Cada paquete se convierte en el mismo
   proceso hijo que lo armó, con un perfil de LibreOffice desechable en
-  una carpeta de trabajo junto al Word (se borra al terminar), y queda
-  junto al Word. El PDF se abre e imprime sin clave y los lectores no
+  una carpeta de trabajo junto al Word (se borra al terminar). Al cerrar la
+  corrida se registra el PDF y se borra el Word de ese paquete. El PDF se abre e imprime sin clave y los lectores no
   ofrecen modificarlo (permisos restringidos con una clave aleatoria que
   no se guarda). Es una barrera contra la edición casual: quien use una
   herramienta que ignore los permisos puede reescribirlo, y no es una
@@ -293,14 +294,14 @@ acepta estas opciones y no bloquea el arranque con un DSN de prueba.
   tiempo sin latido. Si el sistema cierra un proceso por memoria mientras
   convierte, ese paquete queda sin PDF pero con su Word. Conviene que el
   contenedor del worker use `init: true`: así se recogen los procesos de
-  LibreOffice que se corten. Si el PDF se apaga con corridas en cola que
-  lo pidieron, esas salen solo en Word y la pantalla lo avisa. Si la conversión de
-  un paquete falla, sus cartas en Word quedan igual y la pantalla lo
+  LibreOffice que se corten. Si el PDF se apaga con corridas en cola,
+  esas salen en Word y la pantalla lo avisa («Sin PDF»). Si la conversión de
+  un paquete falla, ese paquete se entrega en Word y la pantalla lo
   avisa («Paquetes sin PDF»). Una plantilla propia de un juzgado con una
   fuente que la imagen no trae puede cambiar los saltos de línea en el
   PDF: revisar una carta antes de imprimir. Para construir la imagen sin
-  LibreOffice: `docker build --build-arg CON_PDF=0` (la casilla deja de
-  ofrecerse).
+  LibreOffice: `docker build --build-arg CON_PDF=0` (las cartas salen
+  en Word).
 - Tres carpetas persistentes **fuera** de la imagen, en el host:
   `/maipu/data/files/jpltag/media` (logo/sello/firma y las plantillas Word
   propias de cada Juzgado — Módulos 1 y 2, ver README.md),

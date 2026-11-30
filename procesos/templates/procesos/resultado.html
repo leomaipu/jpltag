@@ -71,14 +71,14 @@
 {% if generacion.avisos.pdf_apagado %}
 <section class="bloque" role="alert">
   <h2 class="seccion__titulo"><span class="estado estado--aviso">Sin PDF</span></h2>
-  <p class="texto-suave">Se pidió «También en PDF», pero el servidor no tenía el PDF disponible cuando se armaron las cartas: salieron solo en Word.</p>
+  <p class="texto-suave">El servidor no tenía el PDF disponible cuando se armaron las cartas: salieron en Word.</p>
 </section>
 {% endif %}
 
 {% if generacion.avisos.lotes_sin_pdf %}
 <section class="bloque" role="alert">
   <h2 class="seccion__titulo"><span class="estado estado--aviso">Paquetes sin PDF</span></h2>
-  <p class="texto-suave">No se pudo generar el PDF de {{ generacion.avisos.lotes_sin_pdf|length|pluralize:"este paquete,estos paquetes" }}: {{ generacion.avisos.lotes_sin_pdf|join:", " }}. Sus cartas en Word sí están. El detalle quedó en el registro del servidor.</p>
+  <p class="texto-suave">No se pudo generar el PDF de {{ generacion.avisos.lotes_sin_pdf|length|pluralize:"este paquete,estos paquetes" }}: {{ generacion.avisos.lotes_sin_pdf|join:", " }}. Esos paquetes se entregan en Word. El detalle quedó en el registro del servidor.</p>
 </section>
 {% endif %}
 
@@ -130,15 +130,15 @@
   <ul class="lista">
     {% for a in archivos %}
     <li class="archivo">
-      <span class="archivo-icono"><svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#{% if a.tipo == 'CARTAS' %}cartas{% else %}hoja{% endif %}"/></svg></span>
+      <span class="archivo-icono"><svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#{% if a.tipo == 'CARTAS' or a.tipo == 'CARTAS_PDF' %}cartas{% else %}hoja{% endif %}"/></svg></span>
       <span>
         <span class="archivo__nombre">{{ a.nombre_descarga }}</span><br>
         <span class="archivo__tipo">{{ a.get_tipo_display }}</span>
       </span>
       <span class="archivo__acciones">
         {% if a.pdf %}<a class="btn btn--primario btn--chico" href="{% url 'procesos:descargar' a.pdf.pk %}"><svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#descargar"/></svg>.pdf</a>{% endif %}
-        {% if a.tipo == 'CARTAS' %}<a class="btn {% if not a.pdf %}btn--primario {% endif %}btn--chico" href="{% url 'procesos:descargar_zip' a.pk %}"><svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#descargar"/></svg>.zip</a>{% endif %}
-        <a class="btn btn--chico" href="{% url 'procesos:descargar' a.pk %}"><svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#descargar"/></svg>{% if a.tipo == 'CARTAS' %}.docx{% else %}Descargar{% endif %}</a>
+        {% if a.tipo == 'CARTAS' or a.tipo == 'CARTAS_PDF' %}<a class="btn {% if a.tipo == 'CARTAS' and not a.pdf %}btn--primario {% endif %}btn--chico" href="{% url 'procesos:descargar_zip' a.pk %}"><svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#descargar"/></svg>.zip</a>{% endif %}
+        <a class="btn {% if a.tipo == 'CARTAS_PDF' %}btn--primario {% endif %}btn--chico" href="{% url 'procesos:descargar' a.pk %}"><svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#descargar"/></svg>{% if a.tipo == 'CARTAS' %}.docx{% elif a.tipo == 'CARTAS_PDF' %}.pdf{% else %}Descargar{% endif %}</a>
       </span>
     </li>
     {% endfor %}

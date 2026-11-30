@@ -173,7 +173,9 @@ class CartasDel1erJplTest(unittest.TestCase):
                 self.assertIn("Parte 1 de 2: infracciones 1 a 12 de 17", t)
                 self.assertIn("Parte 2 de 2: infracciones 13 a 17 de 17", t)
                 self.assertEqual(t.count("ANA FIRMANTE"), 3)        # 2 partes + 1 carta
-                self.assertEqual(len(pd.read_excel(res["seguimiento"])), 19)
+                seg = pd.read_excel(res["seguimiento"], dtype=str)
+                self.assertEqual(len(seg), 2)       # una fila por carta (la de 2 partes es una sola)
+                self.assertEqual(len(seg.iloc[0]["N° de Parte"].split(", ")), 17)
 
 
 class CombinarCartasTest(unittest.TestCase):

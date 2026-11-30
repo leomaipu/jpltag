@@ -310,7 +310,7 @@ class TestGenerarPorTipo(unittest.TestCase):
             self.assertEqual(t.count("NOTIFÍQUESE la SENTENCIA"), 2)
             df = pd.read_excel(res["seguimiento"])
             self.assertEqual(set(df["Tipo de carta"]), {"SENTENCIA"})
-            self.assertEqual(len(df), 3)
+            self.assertEqual(len(df), 2)        # una fila por carta, no por causa
 
     def test_sin_plantilla_disponible_levanta_error_claro(self):
         with tempfile.TemporaryDirectory() as d:

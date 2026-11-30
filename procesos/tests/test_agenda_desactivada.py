@@ -252,6 +252,14 @@ class AgendaDesactivadaTest(TestCase):
         self.assertEqual(set(seg["Patente"]), {"AAAA11"})
         self.assertEqual(seg.groupby("N° de Carta")["RUT"].nunique().max(), 1)
         self.assertEqual(seg["N° de Carta"].nunique(), 2)
+        self.assertEqual(len(seg), 2)       # una fila por carta, con sus partes juntas
+        por_nombre = seg.set_index("Nombre del denunciado")
+        self.assertEqual(por_nombre.loc["Ana", "N° de Parte"], "1, 3")
+        self.assertEqual(por_nombre.loc["Beto", "N° de Parte"], "2")
+        self.assertEqual(por_nombre.loc["Ana", "APELLIDO 1"], "Perez")
+        self.assertEqual(por_nombre.loc["Ana", "APELLIDO 2"], "Soto")
+        self.assertEqual(por_nombre.loc["Ana", "DOMICILIO INFRACTOR"], "Calle 1")
+        self.assertEqual(por_nombre.loc["Ana", "Comuna"], "Maipu")
 
     def test_el_formulario_exige_reg_y_fechas(self):
         resp = self._subir("CITACION", fechas="", reg="")

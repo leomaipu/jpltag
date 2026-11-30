@@ -19,6 +19,22 @@ def _rut_de(row):
     return re.sub(r"[.\s-]", "", texto).upper().lstrip("0"), texto
 
 
+def _datos_persona(row):
+    """Nombre, RUT y domicilio de la persona a quien va la carta, según la fila."""
+    nombre_pila, ap1, ap2 = get_col(row, "NOMBRE"), get_col(row, "AP1"), get_col(row, "AP2")
+    rut, dv = get_col(row, "RUT"), get_col(row, "DV")
+    return {
+        "nombre": " ".join(filter(None, [nombre_pila, ap1, ap2])).strip() or "—",
+        # Por separado, para el Excel de seguimiento (la carta usa «nombre»).
+        "nombre_pila": nombre_pila,
+        "apellido_paterno": ap1,
+        "apellido_materno": ap2,
+        "rut": f"{rut}-{dv}" if rut and dv else rut or "—",
+        "domicilio": get_col(row, "DOMICILIO") or "—",
+        "comuna": get_col(row, "COMUNA") or "—",
+    }
+
+
 def _claves_por_patente(df):
     """{patente: {clave de RUT: texto original}} para las patentes que figuran
     con más de un RUT: vehículo vendido a otra persona = otra carta."""
@@ -73,20 +89,12 @@ def construir_grupos(df, tabla_multas, utm_multa_defecto):
             continue
 
         if pat not in grupos:
-            nombre = " ".join(filter(None, [
-                get_col(row, "NOMBRE"), get_col(row, "AP1"), get_col(row, "AP2"),
-            ])).strip()
-            rut = get_col(row, "RUT")
-            dv = get_col(row, "DV")
             grupos[pat] = {
                 "placa": placa,
                 "digPat": get_col(row, "DIG_PAT"),
                 "rol_raw": get_col(row, "ROL"),
                 "reg_raw": get_col(row, "REG"),
-                "nombre": nombre or "—",
-                "rut": f"{rut}-{dv}" if rut and dv else rut or "—",
-                "domicilio": get_col(row, "DOMICILIO") or "—",
-                "comuna": get_col(row, "COMUNA") or "—",
+                **_datos_persona(row),
                 # "MARCA, MODELO" — así lo escriben las cartas oficiales de los Juzgados.
                 # Sin marca ni modelo, el tipo de vehículo de la nómina.
                 "vehiculo": (", ".join(filter(None, [get_col(row, "MARCA"), get_col(row, "MODELO")]))
@@ -95,6 +103,10 @@ def construir_grupos(df, tabla_multas, utm_multa_defecto):
                 # Fechas de citación que trae la nómina (ISO), para elegir la de la carta.
                 "citaciones": [],
             }
+        elif grupos[pat]["rut"] == "—" and _rut_de(row)[0]:
+            # La primera fila venía sin RUT: la persona de la carta es la de
+            # la primera fila que sí lo trae.
+            grupos[pat].update(_datos_persona(row))
 
         cita_row = get_col(row, "FECHA_CITA")
         if cita_row:

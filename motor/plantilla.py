@@ -543,22 +543,58 @@ def validar_plantilla(archivo, tipo=None):
     return True, ""
 
 
+def _sin_guion(valor):
+    """El «—» con que la carta marca un dato faltante queda como celda vacía."""
+    valor = str(valor or "").strip()
+    return "" if valor == "—" else valor
+
+
+# Excel no guarda más de 32.767 caracteres en una celda (openpyxl corta sin avisar).
+_MAX_CELDA = 32_000
+
+
+def _lista(valores):
+    """Un valor por causa, en el orden de la carta, separados por coma. Sin
+    quitar repetidos: así el N° de Parte y el Rol de una misma causa quedan
+    en la misma posición de sus celdas. Si no cabe en una celda de Excel, se
+    corta entre dos valores y se dice cuántos faltan."""
+    valores = list(valores)
+    texto = ", ".join(valores)
+    if len(texto) <= _MAX_CELDA:
+        return texto
+    caben, largo = 0, 0
+    for v in valores:
+        largo += len(v) + 2
+        if largo > _MAX_CELDA:
+            break
+        caben += 1
+    return ", ".join(valores[:caben]) + f" … (y {len(valores) - caben} más)"
+
+
 def _seguimiento_de_lote(lote_patentes, num_lote, primera_carta, tipo_carta):
-    """Filas del Excel de seguimiento de un lote: una por causa, con el N° de
-    Carta de su patente (correlativo desde `primera_carta`)."""
+    """Filas del Excel de seguimiento de un lote: UNA por carta (patente y
+    RUT), con su N° de Carta (correlativo desde `primera_carta`), los datos
+    del denunciado y los N° de Parte y Roles de sus causas, cada uno en una
+    celda («—» = sin N° de parte; «PENDIENTE» = sin Rol, como en la carta)."""
     return [
         {
             "Lote": num_lote,
             "N° de Carta": numero_carta,
             "Tipo de carta": tipo_carta,
             "Patente": info.get("placa", patente),
-            "RUT": info.get("rut", ""),
+            "RUT": _sin_guion(info.get("rut")),
+            # Un trabajo encolado antes de existir los campos por separado
+            # solo trae el nombre completo: va en «Nombre del denunciado».
+            "Nombre del denunciado": _sin_guion(info.get("nombre_pila", info.get("nombre"))),
+            "APELLIDO 1": _sin_guion(info.get("apellido_paterno")),
+            "APELLIDO 2": _sin_guion(info.get("apellido_materno")),
+            "DOMICILIO INFRACTOR": _sin_guion(info.get("domicilio")),
+            "Comuna": _sin_guion(info.get("comuna")),
             "Reg N°": info.get("reg_raw", ""),
-            "N° de Parte": causa["nroParte"],
-            "Rol": formatear_rol(causa.get("rol_raw")),
+            "N° de Parte": _lista(str(causa["nroParte"] or "—") for causa in info["causas"]),
+            "Rol": _lista(formatear_rol(causa.get("rol_raw")) for causa in info["causas"]),
         }
         for numero_carta, (patente, info) in enumerate(lote_patentes, primera_carta)
-        for causa in info["causas"]
     ]
 
 
@@ -689,7 +725,8 @@ def generar_cartas_certificadas(grupos_filtrados, base_lote, slots, limite_x, co
                                 al_terminar_lote=None, ejecutor=None, reanudar=False, conversor_pdf=None):
     """Genera las cartas de citación en lotes correlativos .docx, todas
     dentro de una carpeta para este envío, junto con el Excel de
-    seguimiento (Lote / N° de Carta / N° de Parte / Rol).
+    seguimiento (una fila por carta: Lote / N° de Carta / datos del
+    denunciado / N° de Parte / Rol).
 
     Cada PATENTE recibe un N° de Carta correlativo, único en TODO el
     envío (no se reinicia por lote): si el lote 1 tiene 100 patentes, sus

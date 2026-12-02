@@ -202,7 +202,7 @@
             {% endfor %}
           </ul>
           {% if agenda.mas %}<p class="campo__ayuda">Y {{ agenda.mas }} bloque{{ agenda.mas|pluralize }} más.</p>{% endif %}
-          <p class="campo__ayuda agenda-aviso-condena">Con «Citación y sentencia» cada carta necesita su cupo: si no alcanzan para todas las patentes, no se genera.</p>
+          <p class="campo__ayuda agenda-aviso-condena">Cada carta (una por patente) necesita su cupo: si no alcanzan para todas, no se genera, te dice cuántos faltan y la nómina queda guardada para seguir.</p>
           {% else %}
           <div class="aviso-agenda" role="note">
             <svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#alerta"/></svg>

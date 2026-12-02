@@ -3140,8 +3140,8 @@ form.enviando .repaso {
   height: 18px;
 }
 
-/* «Citación y sentencia» exige cupo para todas: se destaca ese aviso */
-.generar:has(.tarjetas-tipo input[value="CITACION_SENTENCIA"]:checked) .agenda-aviso-condena {
+/* con agenda, toda carta necesita su cupo: se destaca ese aviso */
+.agenda-aviso-condena {
   color: var(--ambar-texto);
   font-weight: 500;
 }

@@ -354,7 +354,7 @@ class EnvioRepetidoTest(_Base):
             "tipo_carta": "CITACION_SENTENCIA", "nombre_firmante": "Secretaria de Prueba",
             "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         })
-        self.assertContains(resp, "Faltan 2 cupos")
+        self.assertContains(resp, "no tiene cupos libres")
         self.assertContains(resp, "quedó guardada")
         self.assertContains(resp, 'name="nomina_guardada"')
         self.assertContains(resp, 'name="repetidas" value="incluir"')
@@ -429,20 +429,35 @@ class CitacionYSentenciaSinCupoTest(_Base):
         self.bloque.cupos_totales = 1
         self.bloque.save()
         resp = self.subir(("AAAA11", "BBBB22"), tipo="CITACION_SENTENCIA")
-        self.assertContains(resp, "Faltan 1 cupos en la agenda: hay 1 libres para 2 patentes")
+        self.assertContains(resp, "Faltan 1 cupo en la agenda: hay 1 libre para 2 cartas")
         self.assertFalse(GeneracionCartas.objects.exists())
         self.assertEqual(self.cupos_usados(), 0)
+        # la nómina queda guardada para seguir después de agregar bloques
+        self.assertContains(resp, 'name="nomina_guardada"')
+        self.assertContains(resp, "quedó guardada")
 
     def test_con_cupo_para_todas_genera(self):
         self.subir(("AAAA11", "BBBB22"), tipo="CITACION_SENTENCIA")
         self.assertEqual(GeneracionCartas.objects.get().estado, GeneracionCartas.Estado.OK)
         self.assertEqual(self.cupos_usados(), 2)
 
-    def test_la_citacion_sola_sigue_saliendo_a_coordinar(self):
+    def test_la_citacion_tambien_exige_cupo_y_sigue_con_la_nomina_guardada(self):
         self.bloque.cupos_totales = 1
         self.bloque.save()
-        self.subir(("AAAA11", "BBBB22"), tipo="CITACION")
-        self.assertEqual(GeneracionCartas.objects.get().total_sin_cupo_agenda, 1)
+        resp = self.subir(("AAAA11", "BBBB22"), tipo="CITACION")
+        self.assertContains(resp, "Faltan 1 cupo en la agenda")
+        self.assertFalse(GeneracionCartas.objects.exists())
+        self.assertEqual(self.cupos_usados(), 0)
+        # agrega cupos en la Agenda y sigue sin volver a subir el Excel
+        self.bloque.cupos_totales = 5
+        self.bloque.save()
+        datos = self.datos(("AAAA11", "BBBB22"), tipo="CITACION")
+        del datos["nomina"]
+        datos["nomina_guardada"] = resp.context["form"]["nomina_guardada"].value()
+        self.client.post("/subir/", datos, follow=True)
+        corrida = GeneracionCartas.objects.get()
+        self.assertEqual((corrida.total_patentes, corrida.total_sin_cupo_agenda), (2, 0))
+        self.assertEqual(self.cupos_usados(), 2)
 
 
 class PaqueteQueFallaTest(_Base):

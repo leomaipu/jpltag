@@ -579,12 +579,12 @@ class GeneracionDeCartasYAgendaTest(_GeneracionBase):
         self.assertContains(resp, "no tiene cupos libres")
         self.assertEqual(GeneracionCartas.objects.count(), 1)
 
-    def test_si_quedan_menos_cupos_que_patentes_las_demas_quedan_a_coordinar(self):
+    def test_si_quedan_menos_cupos_que_patentes_no_se_genera(self):
         self.subir(("AAAA11",))
-        self.subir(("BBBB22", "CCCC33"))
-        segunda = GeneracionCartas.objects.order_by("creado").last()
-        self.assertEqual(segunda.total_sin_cupo_agenda, 1)
-        self.assertEqual(segunda.cupos_por_bloque, {str(self.bloque.pk): 1})
+        resp = self.subir(("BBBB22", "CCCC33"))
+        self.assertContains(resp, "Faltan 1 cupo en la agenda: hay 1 libre para 2 cartas")
+        self.assertEqual(GeneracionCartas.objects.count(), 1)
+        self.assertEqual(self.recargar(self.bloque).cupos_usados, 1)
 
     def test_reservar_agenda_reparte_y_descuenta_en_un_solo_paso(self):
         grupos = {f"P{i}": {"nro_parte_min": i} for i in range(3)}

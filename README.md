@@ -43,7 +43,7 @@ Cada Juzgado emite tres tipos de carta, que se elige al subir la nómina:
 | Tipo | Qué dice | Agenda |
 |---|---|---|
 | Citación | Cita a prestar declaración en una fecha y hora (Art. 3° Ley 18.287) | A elección: un bloque de `/agenda/` o las fechas escritas al generar |
-| Citación y sentencia | Lo anterior + "si no concurre, será CONDENADO(A) al pago de N UTM por infracción" | A elección (con agenda exige cupo para todas) |
+| Citación y sentencia | Lo anterior + "si no concurre, será CONDENADO(A) al pago de N UTM por infracción" | A elección |
 | Sentencia | Notifica la sentencia ya dictada (Art. 18° Ley 18.287); se indica la fecha de la sentencia al generar | No usa agenda ni gasta cupos |
 
 **El texto legal vive en el Word, no en el código.** Las 9 plantillas
@@ -151,9 +151,11 @@ elige de dónde sale la audiencia:
   bloque de folios del ROL (`127795-129000 14/12/2026 09:30`) o por cantidad
   de cartas (una fecha por línea + «Cartas por fecha»). La hora es opcional;
   si se escribe, la carta dice «a las HH:MM hrs.». No se toman cupos.
-- **Agenda**: cada citación toma un cupo (fecha y hora) de `/agenda/`. Si la
-  agenda no tiene ningún cupo libre, no se genera; «Citación y sentencia»
-  exige cupo para todas las patentes.
+- **Agenda**: cada citación toma un cupo (fecha y hora) de `/agenda/`, una
+  por patente. Si los cupos libres no alcanzan para todas las cartas, no se
+  genera: el mensaje dice cuántos faltan y la nómina queda guardada para
+  seguir después de agregar bloques (o de cambiar a «Fechas del Juzgado»).
+  Ninguna carta sale «a coordinar».
 
 La sentencia no usa ninguna de las dos (pide la fecha de la sentencia).
 

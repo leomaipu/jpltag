@@ -146,14 +146,16 @@ class OrigenAudienciaTest(TestCase):
         self.assertContains(resp, "La agenda de este juzgado no tiene cupos libres")
         self.assertFalse(GeneracionCartas.objects.exists())
 
-    def test_agenda_que_no_alcanza_en_citacion_avisa_las_que_quedan_a_coordinar(self):
-        self._subir(n=4, origen_audiencia="AGENDA")
-        corrida = GeneracionCartas.objects.get()
-        self.assertEqual(corrida.total_sin_cupo_agenda, 1)
+    def test_agenda_que_no_alcanza_en_citacion_no_genera(self):
+        resp = self._subir(n=4, origen_audiencia="AGENDA")
+        self.assertContains(resp, "Faltan 1 cupo en la agenda: hay 3 libres para 4 cartas")
+        self.assertFalse(GeneracionCartas.objects.exists())
+        self.bloque.refresh_from_db()
+        self.assertEqual(self.bloque.cupos_usados, 0)
 
     def test_citacion_y_sentencia_con_agenda_insuficiente_no_genera(self):
         resp = self._subir(n=4, tipo="CITACION_SENTENCIA", origen_audiencia="AGENDA")
-        self.assertContains(resp, "Faltan 1 cupos en la agenda")
+        self.assertContains(resp, "Faltan 1 cupo en la agenda")
         self.assertFalse(GeneracionCartas.objects.exists())
 
     def test_la_sentencia_ignora_el_origen(self):

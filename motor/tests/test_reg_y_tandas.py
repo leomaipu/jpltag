@@ -2,7 +2,12 @@
 import unittest
 from datetime import date
 
-from motor.audiencias import fecha_de_carta, fechas_necesarias, parsear_fechas_por_tanda
+from motor.audiencias import cita_de_carta, fechas_necesarias, parsear_fechas_por_tanda
+
+
+def fecha_de_carta(citas, por_fecha, indice):
+    cita = cita_de_carta(citas, por_fecha, indice)
+    return cita[0] if cita else None
 from motor.reg import reg_para_carta, validar_reg
 
 HOY = date(2026, 11, 2)

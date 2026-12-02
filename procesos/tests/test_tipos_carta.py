@@ -17,7 +17,7 @@ from motor.plantilla import texto_de
 from nucleo.models import BloqueHorario, Rol
 
 from .fixtures import (
-    CAMPOS_REG_Y_AUDIENCIA,
+    CAMPOS_AGENDA, CAMPOS_REG_Y_AUDIENCIA,
     construir_nomina_xlsx,
     construir_plantilla_valida,
     crear_juzgado,
@@ -36,7 +36,7 @@ def _texto_descargado(client, archivo):
     return texto_de(Document(io.BytesIO(b"".join(resp.streaming_content))))
 
 
-@override_settings(MEDIA_ROOT=_TMP_MEDIA, SALIDAS_ROOT=_TMP_SALIDAS, JPLTAG_AGENDA_ACTIVA=True)
+@override_settings(MEDIA_ROOT=_TMP_MEDIA, SALIDAS_ROOT=_TMP_SALIDAS)
 class TiposDeCartaTest(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -62,7 +62,7 @@ class TiposDeCartaTest(TestCase):
             "tipo_carta": tipo,
             "nombre_firmante": "Secretaria de Prueba",
             "cargo_firma": "SECRETARIA ABOGADA",
-            "n_cartas_paquete": 0, **CAMPOS_REG_Y_AUDIENCIA,
+            "n_cartas_paquete": 0, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         }
         datos.update(extra)
         return self.client.post("/subir/", datos, follow=True)
@@ -134,7 +134,7 @@ class TiposDeCartaTest(TestCase):
         crear_usuario("op2", juzgado=otro)
         self.client.logout()
         ingresar(self.client, "op2")
-        self._subir("CITACION")
+        self._subir("CITACION", origen_audiencia="FECHAS")
         from procesos.models import GeneracionCartas
         gen = GeneracionCartas.objects.get(juzgado=otro)
         self.assertEqual(gen.estado, "FALLIDO")
@@ -189,7 +189,7 @@ class PlantillasPorTipoTest(TestCase):
         self.client.post("/subir/", {
             "nomina": construir_nomina_xlsx([fila_nomina(pat="AAAA11", fecha="03/09/2026")]),
             "tipo_carta": "SENTENCIA", "fecha_audiencia": "2026-10-02",
-            "nombre_firmante": "X", "cargo_firma": "SECRETARIO", "n_cartas_paquete": 0, **CAMPOS_REG_Y_AUDIENCIA,
+            "nombre_firmante": "X", "cargo_firma": "SECRETARIO", "n_cartas_paquete": 0, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         })
         from procesos.models import ArchivoGenerado, GeneracionCartas
         gen = GeneracionCartas.objects.get(juzgado=self.juzgado)

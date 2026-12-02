@@ -31,6 +31,9 @@ CAMPOS_REG_Y_AUDIENCIA = {
     "fechas_audiencia": (date.today() + timedelta(days=60)).strftime("%d/%m/%Y"),
 }
 
+# La audiencia sale de la Agenda (toma cupos) en vez de las fechas escritas.
+CAMPOS_AGENDA = {"origen_audiencia": "AGENDA"}
+
 CONTRASENA_PRUEBA = "clave-de-prueba-123"  # nunca se usa fuera de las pruebas
 
 

@@ -168,7 +168,7 @@ JPLTAG_SEGUNDOS_POR_PAQUETE  # opcional — plazo para armar el Word de un paque
 JPLTAG_PDF_ACTIVO            # opcional — True: las cartas se entregan en PDF (pide JPLTAG_WORKER_MEM=1500m o más)
 JPLTAG_SOFFICE               # opcional — programa de LibreOffice para el PDF («soffice»)
 JPLTAG_LOG_NIVEL             # opcional — INFO por defecto
-JPLTAG_AGENDA_ACTIVA         # opcional — False: las cartas no usan la agenda (todas «a coordinar»)
+# (JPLTAG_AGENDA_ACTIVA ya no existe: la agenda se elige en cada generación; si quedó en el .env, se ignora)
 ```
 
 `JPLTAG_GENERAR_EN_LA_PETICION` existe solo para pruebas y desarrollo sin

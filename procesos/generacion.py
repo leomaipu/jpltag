@@ -301,9 +301,8 @@ def _cupos_por_slot(slots):
 
 
 SIN_CUPOS_EN_LA_AGENDA = (
-    "La agenda de este juzgado no tiene cupos libres: todas las citaciones saldrían "
-    "«a coordinar con el Juzgado». Agrega bloques en la Agenda o elige «Fechas del Juzgado» "
-    "y escribe las fechas de audiencia."
+    "La agenda de este juzgado no tiene cupos libres: no se puede generar con «Agenda». "
+    "Agrega bloques en la Agenda o elige «Fechas del Juzgado» y escribe las fechas de audiencia."
 )
 
 
@@ -328,7 +327,7 @@ def reservar_agenda(juzgado, incluidos, crear_corrida=None, *, exigir_cupo_para_
     Devuelve (_Reserva, corrida)."""
     with transaction.atomic():
         pool, bloque_por_slot = pool_de_agenda(juzgado, bloquear=True)
-        if not pool and incluidos and not exigir_cupo_para_todas:
+        if not pool and incluidos:
             raise FaltanCupos(SIN_CUPOS_EN_LA_AGENDA)
         slots, sin_cupo = asignar_agenda(incluidos, pool)
         if exigir_cupo_para_todas and sin_cupo:

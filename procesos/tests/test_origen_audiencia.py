@@ -138,7 +138,7 @@ class OrigenAudienciaTest(TestCase):
         self.assertEqual(self.bloque.cupos_usados, 2)
         self.assertEqual(self._texto().count(f"el día {self.bloque.fecha:%d/%m/%Y}, a las 10:15 hrs."), 2)
         self.assertContains(resp, "Agenda del Juzgado")
-        self.assertContains(resp, "Patentes sin cupo de agenda")
+        self.assertNotContains(resp, "Patentes sin cupo de agenda")  # con agenda, siempre 0
 
     def test_agenda_sin_cupos_no_genera(self):
         self.bloque.delete()

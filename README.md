@@ -249,9 +249,11 @@ N° de Carta y el seguimiento no dependen de cuántos se armen a la vez.
   de nuevo. La nómina queda guardada mientras tanto (12 h, solo para quien
   la subió): no hay que volver a subirla. Cada corrida guarda sus patentes
   (`GeneracionCartas.patentes`); las anteriores a este cambio no cuentan.
-- **«Citación y sentencia» sin cupo:** si la agenda no alcanza para todas
-  las patentes no se genera (condenaría por no concurrir a una audiencia
-  sin día). La «Citación» sola sigue saliendo «a coordinar».
+- **Agenda sin cupo para todas:** con «Agenda», si los cupos libres no
+  alcanzan para todas las cartas no se genera, ni «Citación» ni «Citación
+  y sentencia»: el mensaje dice cuántos faltan y la nómina queda guardada
+  (12 h) para seguir después de agregar bloques o de cambiar a «Fechas del
+  Juzgado».
 - **Paquetes que fallan:** sus cartas no quedan en el seguimiento, sus
   cupos vuelven a la agenda y la pantalla de resultado lo muestra; el
   detalle técnico va al registro del servidor.

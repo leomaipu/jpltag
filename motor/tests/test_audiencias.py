@@ -122,6 +122,11 @@ class HoraOpcionalTest(unittest.TestCase):
             parsear_fechas_por_tanda("1/12/2026\n01/12/2026", hoy=HOY)
         self.assertIn("repetida", str(cm.exception))
 
+    def test_espacios_duros_e_invisibles_de_word_o_pdf(self):
+        self.assertEqual(parsear_fechas_audiencia("127795-129000\u00a014/12/2026\u200909:30\u200b", hoy=HOY)[0],
+                         (127795, 129000, date(2026, 12, 14), "09:30"))
+        self.assertEqual(parsear_fechas_por_tanda("\ufeff14/12/2026\u00a009:30", hoy=HOY), [(date(2026, 12, 14), "09:30")])
+
     def test_tandas_con_hora(self):
         self.assertEqual(
             parsear_fechas_por_tanda("14/12/2026 09:00\n14/12/2026 11:30, 15/12/2026", hoy=HOY),

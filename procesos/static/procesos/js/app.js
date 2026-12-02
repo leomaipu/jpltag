@@ -309,7 +309,7 @@
       var porFecha = parseInt(el.cartas_por_fecha && el.cartas_por_fecha.value, 10);
       var filas = [], vistos = {}, rangos = [], n = 0, desdeCarta = 1;
       var lineas = [];
-      (el.fechas_audiencia.value || "").split("\n").forEach(function (linea, i) {
+      (el.fechas_audiencia.value || "").replace(/[\u200b\u200c\u200d\u2060\ufeff]/g, "").split("\n").forEach(function (linea, i) {
         (cantidad ? linea.split(ENTRE_FECHAS) : [linea]).forEach(function (t) { lineas.push([i + 1, t]); });
       });
       lineas.forEach(function (par) {

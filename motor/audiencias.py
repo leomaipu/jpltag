@@ -23,17 +23,24 @@ from datetime import date, datetime, time
 from .cartas import ahora_chile
 
 # Hora opcional: 9:30, 09:30, 09.30, 0930 no (ambiguo con folios); «hrs», «h» o «horas» opcional al final.
-_HORA = r"(\d{1,2}[:.]\d{2})\s*(?:hrs?\.?|horas|h)?"
+_HORA = r"([0-9]{1,2}[:.][0-9]{2})\s*(?:hrs?\.?|horas|h)?"
 
 # Entre la fecha y la hora va un espacio o una coma («14/12/2026, 09:30»).
 _SEP_HORA = r"(?:\s*,\s*|\s+)(?:a\s+las\s+)?"
 _LINEA = re.compile(
-    r"^\s*(?:(\d+)\s*(?:-|–|—|a|hasta)\s*(\d+)\s*[:=]?\s*)?(\d{1,2}/\d{1,2}/\d{4})(?:" + _SEP_HORA + _HORA + r")?\s*$",
-    re.IGNORECASE | re.ASCII,
+    r"^\s*(?:([0-9]+)\s*(?:-|–|—|a|hasta)\s*([0-9]+)\s*[:=]?\s*)?([0-9]{1,2}/[0-9]{1,2}/[0-9]{4})(?:" + _SEP_HORA + _HORA + r")?\s*$",
+    re.IGNORECASE,
 )
-_FECHA_HORA = re.compile(r"^\s*(\d{1,2}/\d{1,2}/\d{4})(?:" + _SEP_HORA + _HORA + r")?\s*$", re.IGNORECASE | re.ASCII)
+_FECHA_HORA = re.compile(r"^\s*([0-9]{1,2}/[0-9]{1,2}/[0-9]{4})(?:" + _SEP_HORA + _HORA + r")?\s*$", re.IGNORECASE)
 # Varias fechas en una línea, separadas por coma: se corta solo antes de otra fecha.
-_ENTRE_FECHAS = re.compile(r"\s*,\s*(?=\d{1,2}/\d{1,2}/\d{4})", re.ASCII)
+_ENTRE_FECHAS = re.compile(r"\s*,\s*(?=[0-9]{1,2}/[0-9]{1,2}/[0-9]{4})")
+# Copiado desde Word, un PDF o un correo: espacios duros y caracteres invisibles.
+_INVISIBLES = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff"), None)
+
+
+def _limpio(texto):
+    return str(texto or "").translate(_INVISIBLES)
+
 
 DIAS_MAXIMOS_ADELANTE = 366
 
@@ -87,7 +94,7 @@ def parsear_fechas_audiencia(texto, hoy=None, ahora=None):
     un mensaje para la persona si el texto no se entiende o no es coherente."""
     hoy, ahora = _ahora(hoy, ahora)
     bloques = []
-    for n, linea in enumerate(str(texto or "").splitlines(), 1):
+    for n, linea in enumerate(_limpio(texto).splitlines(), 1):
         if not linea.strip():
             continue
         m = _LINEA.match(linea)
@@ -150,7 +157,7 @@ def parsear_fechas_por_tanda(texto, hoy=None, ahora=None):
     Devuelve [(date, hora)]. Levanta ValueError con un mensaje para la persona."""
     hoy, ahora = _ahora(hoy, ahora)
     citas = []
-    trozos = [(n, t) for n, linea in enumerate(str(texto or "").splitlines(), 1) for t in _ENTRE_FECHAS.split(linea)]
+    trozos = [(n, t) for n, linea in enumerate(_limpio(texto).splitlines(), 1) for t in _ENTRE_FECHAS.split(linea)]
     for n, linea in trozos:
         if not linea.strip():
             continue

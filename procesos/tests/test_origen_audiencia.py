@@ -210,6 +210,24 @@ class OrigenAudienciaTest(TestCase):
         self.client.post("/subir/", datos, follow=True)
         self.assertEqual(GeneracionCartas.objects.latest("pk").patentes, ["PAT002"])
 
+    def test_la_respuesta_de_repetidas_no_sirve_para_otro_tipo_de_carta(self):
+        a = _futura()
+        self._subir(n=2, fechas_audiencia=a)
+        self._subir(n=2, tipo="SENTENCIA", fecha_audiencia=date.today().isoformat())
+        pregunta = self._subir(n=3, fechas_audiencia=a)
+        token = pregunta.context["form"]["nomina_guardada"].value()
+        self.bloque.delete()
+        datos = self._datos(origen_audiencia="AGENDA", nomina_guardada=token, repetidas="incluir")
+        del datos["nomina"]
+        rechazo = self.client.post("/subir/", datos, follow=True)
+        self.assertContains(rechazo, 'name="repetidas_para" value="CITACION"')
+        # En la pantalla del rechazo cambia a Sentencia: se vuelve a preguntar.
+        datos.update(nomina_guardada=rechazo.context["form"]["nomina_guardada"].value(), repetidas_para="CITACION",
+                     tipo_carta="SENTENCIA", fecha_audiencia=date.today().isoformat())
+        resp = self.client.post("/subir/", datos, follow=True)
+        self.assertContains(resp, "ya recibieron carta")
+        self.assertEqual(GeneracionCartas.objects.filter(tipo_carta="SENTENCIA").count(), 1)
+
     def test_la_ultima_eleccion_ignora_las_corridas_fallidas(self):
         self._subir(n=2, fechas_audiencia=f"{_futura(60)}\n{_futura(61)}", cartas_por_fecha=200, reparto="CANTIDAD")
         GeneracionCartas.objects.create(juzgado=self.j1, usuario=GeneracionCartas.objects.get().usuario,

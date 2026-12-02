@@ -144,6 +144,10 @@ class SubirNominaForm(forms.Form):
         required=False, widget=forms.RadioSelect,
     )
 
+    # El tipo de carta para el que se respondió «repetidas»: si después se
+    # cambia el tipo, hay que volver a preguntar (otra familia de cartas).
+    repetidas_para = forms.CharField(required=False, widget=forms.HiddenInput)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         tope = settings.JPLTAG_MAX_CARTAS_POR_ARCHIVO
@@ -173,6 +177,8 @@ class SubirNominaForm(forms.Form):
             self.add_error("nomina", "Elige el Excel de la nómina del mes.")
         tipo = datos.get("tipo_carta")
         texto = (datos.get("fechas_audiencia") or "").strip()
+        if datos.get("repetidas") and datos.get("repetidas_para") and datos["repetidas_para"] != tipo:
+            datos["repetidas"] = ""
         datos["origen_audiencia"] = datos.get("origen_audiencia") or ORIGEN_FECHAS
         if not datos.get("reparto"):
             datos["reparto"] = REPARTO_CANTIDAD if datos.get("cartas_por_fecha") else REPARTO_FOLIOS

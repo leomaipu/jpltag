@@ -73,7 +73,7 @@
     <p class="campo__ayuda mt">La nómina «{{ rechazo.nombre_nomina }}» quedó guardada: no hace falta volver a subirla. Corrige lo indicado y presiona «Generar cartas».</p>
   </div>
   {% endif %}
-  {% if form.repetidas.value %}<input type="hidden" name="repetidas" value="{{ form.repetidas.value }}">{% endif %}
+  {% if form.repetidas.value %}<input type="hidden" name="repetidas" value="{{ form.repetidas.value }}"><input type="hidden" name="repetidas_para" value="{{ form.tipo_carta.value }}">{% endif %}
 
   <div class="generar__rejilla">
   <div class="pasos">

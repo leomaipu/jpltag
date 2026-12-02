@@ -120,7 +120,7 @@ def eleccion_anterior(juzgado):
     """De dónde salió la audiencia y cómo se repartió en la última citación
     de este juzgado: la pantalla parte igual, para no cambiarle la costumbre
     a nadie. Sin generaciones previas, «Fechas del Juzgado» por folios."""
-    ultima = (GeneracionCartas.objects.filter(juzgado=juzgado)
+    ultima = (GeneracionCartas.objects.filter(juzgado=juzgado, estado__in=generacion.ESTADOS_CON_CARTAS)
               .exclude(tipo_carta=TipoCarta.SENTENCIA).order_by("-pk").only("avisos").first())
     avisos = (ultima.avisos or {}) if ultima else {}
     if avisos.get("origen_audiencia") == ORIGEN_AGENDA:
@@ -131,10 +131,10 @@ def eleccion_anterior(juzgado):
 
 
 class SubirNominaView(PuedeGenerarCartasMixin, View):
-    def _pantalla(self, request, perfil, juzgado, form, *, repetido=None):
+    def _pantalla(self, request, perfil, juzgado, form, *, repetido=None, rechazo=None):
         return render(request, "procesos/subir_nomina.html", {
             "form": form, "juzgado": juzgado, "juzgados": _juzgados_visibles(perfil),
-            "repetido": repetido, "agenda": resumen_agenda(juzgado),
+            "repetido": repetido, "rechazo": rechazo, "agenda": resumen_agenda(juzgado),
         })
 
     def get(self, request):
@@ -192,9 +192,15 @@ class SubirNominaView(PuedeGenerarCartasMixin, View):
             form = SubirNominaForm(initial={
                 **datos, "nomina_guardada": exc.token, "repetidas": None if repetido else datos.get("repetidas"),
             })
+            if not repetido:
+                # Hay que corregir algo (cupos, fechas): el formulario completo,
+                # con la nómina ya cargada, para poder cambiar lo que haga falta.
+                return self._pantalla(request, perfil, juzgado, form, rechazo={
+                    "mensaje": str(exc), "nombre_nomina": solicitud.nombre_nomina,
+                })
             return self._pantalla(request, perfil, juzgado, form, repetido={
-                "mensaje": str(exc), "nombre_nomina": solicitud.nombre_nomina, "es_pregunta": repetido,
-                "faltan": exc.n_total - exc.n_repetidas if repetido else None,
+                "mensaje": str(exc), "nombre_nomina": solicitud.nombre_nomina, "es_pregunta": True,
+                "faltan": exc.n_total - exc.n_repetidas,
             })
         return redirect("procesos:resultado", pk=corrida.pk)
 

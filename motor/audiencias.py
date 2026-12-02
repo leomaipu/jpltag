@@ -25,11 +25,15 @@ from .cartas import ahora_chile
 # Hora opcional: 9:30, 09:30, 09.30, 0930 no (ambiguo con folios); «hrs», «h» o «horas» opcional al final.
 _HORA = r"(\d{1,2}[:.]\d{2})\s*(?:hrs?\.?|horas|h)?"
 
+# Entre la fecha y la hora va un espacio o una coma («14/12/2026, 09:30»).
+_SEP_HORA = r"(?:\s*,\s*|\s+)(?:a\s+las\s+)?"
 _LINEA = re.compile(
-    r"^\s*(?:(\d+)\s*(?:-|–|—|a|hasta)\s*(\d+)\s*[:=]?\s*)?(\d{1,2}/\d{1,2}/\d{4})(?:\s*,?\s*(?:a\s+las\s+)?" + _HORA + r")?\s*$",
-    re.IGNORECASE,
+    r"^\s*(?:(\d+)\s*(?:-|–|—|a|hasta)\s*(\d+)\s*[:=]?\s*)?(\d{1,2}/\d{1,2}/\d{4})(?:" + _SEP_HORA + _HORA + r")?\s*$",
+    re.IGNORECASE | re.ASCII,
 )
-_FECHA_HORA = re.compile(r"^\s*(\d{1,2}/\d{1,2}/\d{4})(?:\s+(?:a\s+las\s+)?" + _HORA + r")?\s*$", re.IGNORECASE)
+_FECHA_HORA = re.compile(r"^\s*(\d{1,2}/\d{1,2}/\d{4})(?:" + _SEP_HORA + _HORA + r")?\s*$", re.IGNORECASE | re.ASCII)
+# Varias fechas en una línea, separadas por coma: se corta solo antes de otra fecha.
+_ENTRE_FECHAS = re.compile(r"\s*,\s*(?=\d{1,2}/\d{1,2}/\d{4})", re.ASCII)
 
 DIAS_MAXIMOS_ADELANTE = 366
 
@@ -146,7 +150,8 @@ def parsear_fechas_por_tanda(texto, hoy=None, ahora=None):
     Devuelve [(date, hora)]. Levanta ValueError con un mensaje para la persona."""
     hoy, ahora = _ahora(hoy, ahora)
     citas = []
-    for n, linea in enumerate(str(texto or "").replace(",", "\n").splitlines(), 1):
+    trozos = [(n, t) for n, linea in enumerate(str(texto or "").splitlines(), 1) for t in _ENTRE_FECHAS.split(linea)]
+    for n, linea in trozos:
         if not linea.strip():
             continue
         m = _FECHA_HORA.match(linea)

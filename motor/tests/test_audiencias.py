@@ -102,6 +102,26 @@ class HoraOpcionalTest(unittest.TestCase):
         self.assertEqual(parsear_fechas_audiencia("02/11/2026 11:00", hoy=HOY, ahora=time(10, 0))[0][3], "11:00")
         self.assertEqual(parsear_fechas_audiencia("02/11/2026", hoy=HOY, ahora=time(23, 0))[0][3], "")
 
+    def test_coma_antes_de_la_hora_y_numero_de_linea_real(self):
+        self.assertEqual(parsear_fechas_por_tanda("14/12/2026, 9:30", hoy=HOY), [(date(2026, 12, 14), "09:30")])
+        self.assertEqual(parsear_fechas_por_tanda("14/12/2026 9:30, 15/12/2026, 10:00", hoy=HOY),
+                         [(date(2026, 12, 14), "09:30"), (date(2026, 12, 15), "10:00")])
+        with self.assertRaises(ValueError) as cm:
+            parsear_fechas_por_tanda("14/12/2026\n15/12/2026, 16/12/2026\nmal", hoy=HOY)
+        self.assertIn("Línea 3", str(cm.exception))
+
+    def test_solo_digitos_ascii_y_espacio_antes_de_la_hora(self):
+        for texto in ("14/12/2026 ٩:٣٠", "100-200 14/12/202609:30", "14/12/2026 09:30hrs extra"):
+            with self.subTest(texto=texto), self.assertRaises(ValueError):
+                parsear_fechas_audiencia(texto, hoy=HOY)
+        with self.assertRaises(ValueError):
+            parsear_fechas_por_tanda("14/12/2026 ٩:٣٠", hoy=HOY)
+
+    def test_tandas_repetidas_aunque_se_escriban_distinto(self):
+        with self.assertRaises(ValueError) as cm:
+            parsear_fechas_por_tanda("1/12/2026\n01/12/2026", hoy=HOY)
+        self.assertIn("repetida", str(cm.exception))
+
     def test_tandas_con_hora(self):
         self.assertEqual(
             parsear_fechas_por_tanda("14/12/2026 09:00\n14/12/2026 11:30, 15/12/2026", hoy=HOY),

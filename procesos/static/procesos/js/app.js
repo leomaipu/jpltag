@@ -270,8 +270,11 @@
     var DIA = new Intl.DateTimeFormat("es-CL", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
     var NUM = new Intl.NumberFormat("es-CL");
     var HORA = "(\\d{1,2}[:.]\\d{2})\\s*(?:hrs?\\.?|horas|h)?";
-    var LINEA = new RegExp("^\\s*(?:(\\d+)\\s*(?:-|–|—|a|hasta)\\s*(\\d+)\\s*[:=]?\\s*)?(\\d{1,2}/\\d{1,2}/\\d{4})(?:\\s*,?\\s*(?:a\\s+las\\s+)?" + HORA + ")?\\s*$", "i");
-    var FECHA_HORA = new RegExp("^\\s*(\\d{1,2}/\\d{1,2}/\\d{4})(?:\\s+(?:a\\s+las\\s+)?" + HORA + ")?\\s*$", "i");
+    // Igual que motor/audiencias.py: entre la fecha y la hora, espacio o coma.
+    var SEP = "(?:\\s*,\\s*|\\s+)(?:a\\s+las\\s+)?";
+    var LINEA = new RegExp("^\\s*(?:(\\d+)\\s*(?:-|–|—|a|hasta)\\s*(\\d+)\\s*[:=]?\\s*)?(\\d{1,2}/\\d{1,2}/\\d{4})(?:" + SEP + HORA + ")?\\s*$", "i");
+    var FECHA_HORA = new RegExp("^\\s*(\\d{1,2}/\\d{1,2}/\\d{4})(?:" + SEP + HORA + ")?\\s*$", "i");
+    var ENTRE_FECHAS = /\s*,\s*(?=\d{1,2}\/\d{1,2}\/\d{4})/;
 
     function marcado(nombre) {
       var r = form.querySelector('input[name="' + nombre + '"]:checked');
@@ -305,12 +308,16 @@
       var cantidad = marcado("reparto") === "CANTIDAD";
       var porFecha = parseInt(el.cartas_por_fecha && el.cartas_por_fecha.value, 10);
       var filas = [], vistos = {}, rangos = [], n = 0, desdeCarta = 1;
-      var lineas = (el.fechas_audiencia.value || "").split(cantidad ? /[\n,]/ : /\n/);
-      lineas.forEach(function (linea, i) {
+      var lineas = [];
+      (el.fechas_audiencia.value || "").split("\n").forEach(function (linea, i) {
+        (cantidad ? linea.split(ENTRE_FECHAS) : [linea]).forEach(function (t) { lineas.push([i + 1, t]); });
+      });
+      lineas.forEach(function (par) {
+        var linea = par[1];
         if (!linea.trim()) { return; }
         n += 1;
         var m = (cantidad ? FECHA_HORA : LINEA).exec(linea);
-        var fila = { linea: i + 1 };
+        var fila = { linea: par[0] };
         if (!m) {
           fila.error = "«" + linea.trim() + "» no se entiende";
           filas.push(fila);
@@ -323,7 +330,7 @@
         fila.fecha = f;
         fila.hora = h;
         if (cantidad) {
-          var clave = (cantidad ? m[1] : "") + " " + h;
+          var clave = (f ? f.getTime() : m[1]) + " " + h;
           if (!fila.error && vistos[clave]) { fila.error = "fecha repetida"; }
           vistos[clave] = true;
           fila.col = porFecha > 0

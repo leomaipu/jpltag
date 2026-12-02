@@ -293,6 +293,20 @@ def _cupos_por_slot(slots):
     return Counter(tuple(slot) for slot in slots if tuple(slot) != SLOT_SIN_AGENDA)
 
 
+SIN_CUPOS_EN_LA_AGENDA = (
+    "La agenda de este juzgado no tiene cupos libres: todas las citaciones saldrían "
+    "«a coordinar con el Juzgado». Agrega bloques en la Agenda o elige «Fechas del Juzgado» "
+    "y escribe las fechas de audiencia."
+)
+
+
+def _revisar_agenda_con_cupos(juzgado):
+    """Antes de preguntar nada: con la agenda vacía no hay qué preguntar.
+    (reservar_agenda lo vuelve a revisar bajo bloqueo.)"""
+    if not any(b.cupos_disponibles for b in juzgado.bloques_horario.vigentes()):
+        raise GeneracionRechazada(SIN_CUPOS_EN_LA_AGENDA)
+
+
 def reservar_agenda(juzgado, incluidos, crear_corrida=None, *, exigir_cupo_para_todas=False):
     """Reparte los horarios entre las patentes y descuenta los cupos, todo
     bajo el bloqueo de las filas: dos generaciones simultáneas no pueden
@@ -308,11 +322,7 @@ def reservar_agenda(juzgado, incluidos, crear_corrida=None, *, exigir_cupo_para_
     with transaction.atomic():
         pool, bloque_por_slot = pool_de_agenda(juzgado, bloquear=True)
         if not pool and incluidos and not exigir_cupo_para_todas:
-            raise GeneracionRechazada(
-                "La agenda de este juzgado no tiene cupos libres: todas las citaciones saldrían "
-                "«a coordinar con el Juzgado». Agrega bloques en la Agenda o elige «Fechas del Juzgado» "
-                "y escribe las fechas de audiencia."
-            )
+            raise GeneracionRechazada(SIN_CUPOS_EN_LA_AGENDA)
         slots, sin_cupo = asignar_agenda(incluidos, pool)
         if exigir_cupo_para_todas and sin_cupo:
             raise GeneracionRechazada(
@@ -534,6 +544,8 @@ def _preparar(juzgado, usuario, solicitud, carpeta_rel, carpeta_abs):
         # El paquete se revisa antes de preguntar por las repetidas: así no se
         # pregunta algo para rechazarlo después.
         _revisar_paquete(len(incluidos), solicitud.n_cartas_paquete)
+        if solicitud.usar_agenda and tipo_carta == TipoCarta.CITACION:
+            _revisar_agenda_con_cupos(juzgado)
         # Antes de preguntar por las repetidas (peor caso: se incluyen todas): la
         # pantalla de repetidas no permite corregir fechas.
         if solicitud.fechas_tanda and tipo_carta != TipoCarta.SENTENCIA and not solicitud.usar_agenda:

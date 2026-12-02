@@ -79,7 +79,7 @@ class SubirNominaForm(forms.Form):
     origen_audiencia = forms.ChoiceField(
         label="De dónde sale la audiencia", required=False, initial=ORIGEN_FECHAS,
         choices=[(ORIGEN_FECHAS, "Fechas del Juzgado"), (ORIGEN_AGENDA, "Agenda")],
-        widget=forms.RadioSelect,
+        widget=forms.RadioSelect, error_messages={"invalid_choice": "Elige «Fechas del Juzgado» o «Agenda»."},
     )
     # Sin valor inicial a propósito: si la persona no elige, se deduce de si
     # escribió «Cartas por fecha» (así funcionaba antes de existir este campo).
@@ -87,6 +87,7 @@ class SubirNominaForm(forms.Form):
         label="Cómo se reparten las fechas", required=False,
         choices=[(REPARTO_FOLIOS, "Por folios del ROL"), (REPARTO_CANTIDAD, "Por cantidad de cartas")],
         widget=forms.RadioSelect,
+        error_messages={"invalid_choice": "Elige «Por folios del ROL» o «Por cantidad de cartas»."},
     )
     fechas_audiencia = forms.CharField(
         label="Fechas de audiencia", required=False,
@@ -176,10 +177,15 @@ class SubirNominaForm(forms.Form):
         if not datos.get("reparto"):
             datos["reparto"] = REPARTO_CANTIDAD if datos.get("cartas_por_fecha") else REPARTO_FOLIOS
         datos["usar_agenda"] = tipo != TipoCarta.SENTENCIA and datos["origen_audiencia"] == ORIGEN_AGENDA
+        # Lo que no aplica a lo elegido está escondido en la pantalla: un error
+        # ahí no se podría corregir, así que no cuenta.
+        if tipo == TipoCarta.SENTENCIA or datos["usar_agenda"] or datos["reparto"] != REPARTO_CANTIDAD:
+            self.errors.pop("cartas_por_fecha", None)
+            datos["cartas_por_fecha"] = None
+        if tipo == TipoCarta.SENTENCIA or datos["usar_agenda"]:
+            self.errors.pop("reparto", None)
         if tipo != TipoCarta.SENTENCIA and not datos["usar_agenda"]:
             por_cantidad = datos["reparto"] == REPARTO_CANTIDAD
-            if not por_cantidad:
-                datos["cartas_por_fecha"] = None
             if por_cantidad and not datos.get("cartas_por_fecha") and "cartas_por_fecha" not in self.errors:
                 self.add_error("cartas_por_fecha", "Indica cuántas cartas van a cada fecha (por ejemplo 300).")
             if not texto:

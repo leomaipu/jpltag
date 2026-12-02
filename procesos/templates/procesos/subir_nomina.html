@@ -66,6 +66,14 @@
   {% csrf_token %}
   <input type="hidden" name="juzgado" value="{{ juzgado.slug }}">
   {% include "procesos/_errores.html" with archivo_aviso=True %}
+  {% if rechazo %}
+  <div class="errores" role="alert" tabindex="-1" data-enfocar>
+    <h2>Falta algo para seguir</h2>
+    <p>{{ rechazo.mensaje }}</p>
+    <p class="campo__ayuda mt">La nómina «{{ rechazo.nombre_nomina }}» quedó guardada: no hace falta volver a subirla. Corrige lo indicado y presiona «Generar cartas».</p>
+  </div>
+  {% endif %}
+  {% if form.repetidas.value %}<input type="hidden" name="repetidas" value="{{ form.repetidas.value }}">{% endif %}
 
   <div class="generar__rejilla">
   <div class="pasos">

@@ -165,8 +165,57 @@ class OrigenAudienciaTest(TestCase):
 
     def test_valor_desconocido_de_origen_se_rechaza(self):
         resp = self._subir(origen_audiencia="OTRA", fechas_audiencia=_futura())
-        self.assertContains(resp, "Escoja una opción válida")
+        self.assertContains(resp, "Elige «Fechas del Juzgado» o «Agenda»")
         self.assertFalse(GeneracionCartas.objects.exists())
+
+    def test_un_error_en_un_campo_escondido_no_bloquea(self):
+        for extra in ({"origen_audiencia": "AGENDA", "reparto": "CANTIDAD", "cartas_por_fecha": "0"},
+                      {"reparto": "FOLIOS", "cartas_por_fecha": "abc", "fechas_audiencia": _futura()},
+                      {"tipo": "SENTENCIA", "fecha_audiencia": date.today().isoformat(), "reparto": "x",
+                       "cartas_por_fecha": "0"}):
+            GeneracionCartas.objects.all().delete()
+            with self.subTest(extra=extra):
+                datos = dict(extra)
+                tipo = datos.pop("tipo", "CITACION")
+                self._subir(tipo=tipo, **datos)
+                self.assertTrue(GeneracionCartas.objects.exists())
+        resp = self._subir(reparto="CANTIDAD", cartas_por_fecha="0", fechas_audiencia=_futura())
+        self.assertContains(resp, "Escribe 1 o un número mayor")
+
+    def test_agenda_vacia_en_el_primer_envio_es_un_error_comun(self):
+        self.bloque.delete()
+        resp = self._subir(origen_audiencia="AGENDA")
+        self.assertContains(resp, "La agenda de este juzgado no tiene cupos libres")
+        self.assertContains(resp, 'name="origen_audiencia" value="FECHAS"')
+        self.assertFalse(GeneracionCartas.objects.exists())
+
+    def test_agenda_vacia_con_la_nomina_guardada_deja_cambiar_a_fechas(self):
+        a = _futura()
+        self._subir(n=2, fechas_audiencia=a)
+        pregunta = self._subir(n=3, fechas_audiencia=a)
+        self.assertContains(pregunta, "ya recibieron carta")
+        token = pregunta.context["form"]["nomina_guardada"].value()
+        self.bloque.delete()
+        datos = self._datos(origen_audiencia="AGENDA", nomina_guardada=token, repetidas="omitir")
+        del datos["nomina"]
+        resp = self.client.post("/subir/", datos, follow=True)
+        self.assertContains(resp, "La agenda de este juzgado no tiene cupos libres")
+        # el formulario completo, con la nómina guardada y el selector a mano
+        self.assertContains(resp, "quedó guardada")
+        self.assertContains(resp, 'name="nomina_guardada"')
+        self.assertContains(resp, 'name="repetidas" value="omitir"')
+        self.assertRegex(resp.content.decode(), r'value="AGENDA"[^>]*checked')
+        datos.update(nomina_guardada=resp.context["form"]["nomina_guardada"].value(),
+                     origen_audiencia="FECHAS", fechas_audiencia=a)
+        self.client.post("/subir/", datos, follow=True)
+        self.assertEqual(GeneracionCartas.objects.latest("pk").patentes, ["PAT002"])
+
+    def test_la_ultima_eleccion_ignora_las_corridas_fallidas(self):
+        self._subir(n=2, fechas_audiencia=f"{_futura(60)}\n{_futura(61)}", cartas_por_fecha=200, reparto="CANTIDAD")
+        GeneracionCartas.objects.create(juzgado=self.j1, usuario=GeneracionCartas.objects.get().usuario,
+                                        nombre_archivo_nomina="x.xlsx", carpeta_salida="jpl1/fallida",
+                                        tipo_carta="CITACION", estado=GeneracionCartas.Estado.FALLIDO, avisos={})
+        self.assertRegex(self.client.get("/subir/").content.decode(), r'value="CANTIDAD"[^>]*checked')
 
     # ── repetidas: la segunda vuelta conserva lo elegido ─────────────────
 

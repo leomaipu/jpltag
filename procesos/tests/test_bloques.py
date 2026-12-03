@@ -23,7 +23,7 @@ from procesos.generacion import (
 
 from procesos.models import GeneracionCartas
 
-from .fixtures import construir_nomina_xlsx, crear_juzgado, crear_usuario, fila_nomina, ingresar, CAMPOS_REG_Y_AUDIENCIA
+from .fixtures import construir_nomina_xlsx, crear_juzgado, crear_usuario, fila_nomina, ingresar, CAMPOS_AGENDA, CAMPOS_REG_Y_AUDIENCIA
 from .test_diseno import problemas_de_csp
 
 HOY = timezone.localdate()
@@ -529,7 +529,7 @@ class DosPestanasTest(BloquesBase):
 _SALIDAS_BLOQUES = tempfile.mkdtemp(prefix="jpltag-pruebas-bloques-")
 
 
-@override_settings(SALIDAS_ROOT=_SALIDAS_BLOQUES, JPLTAG_AGENDA_ACTIVA=True)
+@override_settings(SALIDAS_ROOT=_SALIDAS_BLOQUES)
 class _GeneracionBase(BloquesBase):
 
     @classmethod
@@ -541,7 +541,7 @@ class _GeneracionBase(BloquesBase):
         filas = [fila_nomina(pat=p, nro_parte=str(3000 + i), fecha="03/09/2026") for i, p in enumerate(patentes)]
         return self.client.post("/subir/", {
             "nomina": construir_nomina_xlsx(filas), "tipo_carta": "CITACION",
-            "nombre_firmante": "Secretaria de Prueba", "cargo_firma": "SECRETARIA", "n_cartas_paquete": 0, **CAMPOS_REG_Y_AUDIENCIA,
+            "nombre_firmante": "Secretaria de Prueba", "cargo_firma": "SECRETARIA", "n_cartas_paquete": 0, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         }, follow=True)
 
     def setUp(self):
@@ -572,12 +572,19 @@ class GeneracionDeCartasYAgendaTest(_GeneracionBase):
 
     def test_dos_corridas_seguidas_no_se_reparten_el_mismo_cupo(self):
         self.subir(("AAAA11", "BBBB22"))
-        self.subir(("CCCC33",))
+        resp = self.subir(("CCCC33",))
         bloque = self.recargar(self.bloque)
         self.assertEqual((bloque.cupos_usados, bloque.cupos_totales), (2, 2))
-        segunda = GeneracionCartas.objects.order_by("creado").last()
-        self.assertEqual(segunda.total_sin_cupo_agenda, 1)
-        self.assertEqual(segunda.cupos_por_bloque, {})
+        # Sin ningún cupo libre la segunda no sale «a coordinar»: no se genera.
+        self.assertContains(resp, "no tiene cupos libres")
+        self.assertEqual(GeneracionCartas.objects.count(), 1)
+
+    def test_si_quedan_menos_cupos_que_patentes_no_se_genera(self):
+        self.subir(("AAAA11",))
+        resp = self.subir(("BBBB22", "CCCC33"))
+        self.assertContains(resp, "Faltan 1 cupo en la agenda: hay 1 libre para 2 cartas")
+        self.assertEqual(GeneracionCartas.objects.count(), 1)
+        self.assertEqual(self.recargar(self.bloque).cupos_usados, 1)
 
     def test_reservar_agenda_reparte_y_descuenta_en_un_solo_paso(self):
         grupos = {f"P{i}": {"nro_parte_min": i} for i in range(3)}
@@ -605,7 +612,7 @@ class GeneracionDeCartasYAgendaTest(_GeneracionBase):
         self.client.post("/subir/", {
             "nomina": construir_nomina_xlsx([fila_nomina(pat="AAAA11", fecha="03/09/2026")]),
             "tipo_carta": "SENTENCIA", "fecha_audiencia": MANANA.isoformat(),
-            "nombre_firmante": "Secretaria de Prueba", "cargo_firma": "SECRETARIA", "n_cartas_paquete": 0, **CAMPOS_REG_Y_AUDIENCIA,
+            "nombre_firmante": "Secretaria de Prueba", "cargo_firma": "SECRETARIA", "n_cartas_paquete": 0, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         })
         self.assertEqual(self.recargar(self.bloque).cupos_usados, 0)
 

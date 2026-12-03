@@ -49,7 +49,7 @@ def _con_conversor_de_prueba():
     return mock.patch("procesos.generacion._conversor_pdf", return_value=ConversorDePrueba())
 
 
-@override_settings(JPLTAG_GENERAR_EN_LA_PETICION=False, JPLTAG_AGENDA_ACTIVA=False)
+@override_settings(JPLTAG_GENERAR_EN_LA_PETICION=False)
 class PaquetesEnParaleloTest(_Base):
     def test_el_ejecutor_sale_de_la_configuracion(self):
         with override_settings(JPLTAG_PAQUETES_EN_PARALELO=6):
@@ -166,7 +166,6 @@ class PaquetesEnParaleloTest(_Base):
         self.assertFalse(corrida.archivos.filter(tipo=ArchivoGenerado.Tipo.CARTAS).exists())
 
 
-@override_settings(JPLTAG_AGENDA_ACTIVA=False)
 class SiemprePdfTest(_Base):
     def test_ya_no_hay_casilla_de_pdf(self):
         with mock.patch("procesos.generacion.pdf_disponible", return_value=True):
@@ -286,7 +285,7 @@ class SiemprePdfTest(_Base):
         self.assertNotContains(resp, pdf_.nombre_descarga)     # no hay fila aparte
 
 
-@override_settings(JPLTAG_AGENDA_ACTIVA=False, JPLTAG_PDF_ACTIVO=True)
+@override_settings(JPLTAG_PDF_ACTIVO=True)
 class ConPdfDeVerdadTest(_Base):
     def setUp(self):
         if not HAY_LIBREOFFICE:

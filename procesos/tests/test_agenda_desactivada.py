@@ -1,8 +1,7 @@
 """
-La agenda desacoplada de la generación de cartas (settings.JPLTAG_AGENDA_ACTIVA
-apagada, el valor por defecto desde el 29-oct-2026): no se toman cupos y toda
-citación —también la de «Citación y sentencia»— sale «a coordinar con el
-Juzgado». La pantalla de la Agenda sigue disponible.
+«Fechas del Juzgado» (lo que se elige por defecto en cada generación): la
+audiencia sale de las fechas escritas en el formulario, no se toman cupos de
+la Agenda. Con «Agenda» (origen_audiencia=AGENDA) se vuelven a tomar.
 """
 
 import io
@@ -10,7 +9,7 @@ import shutil
 import tempfile
 from datetime import date, datetime, time, timedelta
 
-from django.test import TestCase, override_settings
+from django.test import TestCase, override_settings  # noqa: F401
 from docx import Document
 
 from motor.plantilla import texto_de
@@ -38,7 +37,8 @@ class AgendaDesactivadaTest(TestCase):
             juzgado=self.j1, fecha=date.today() + timedelta(days=5), hora=time(9, 30), cupos_totales=5,
         )
 
-    def _subir(self, tipo, citaciones=None, fechas=None, reg="R-77", roles=("2026-Y-1001", "2026-Y-1002")):
+    def _subir(self, tipo, citaciones=None, fechas=None, reg="R-77", roles=("2026-Y-1001", "2026-Y-1002"), origen=None,
+               **extra):
         """`citaciones`: FECHA CITACIÓN por fila (None = la nómina no trae esa columna).
         `fechas`: lo que se escribe en «Fechas de audiencia» (por defecto una fecha futura
         para toda la nómina; "" = se deja vacío)."""
@@ -54,6 +54,9 @@ class AgendaDesactivadaTest(TestCase):
         }
         if fechas is not None:
             datos["fechas_audiencia"] = fechas
+        if origen:
+            datos["origen_audiencia"] = origen
+        datos.update(extra)
         return self.client.post("/subir/", datos, follow=True)
 
     def _texto_de_las_cartas(self, corrida):
@@ -138,7 +141,7 @@ class AgendaDesactivadaTest(TestCase):
 
     def test_varias_fechas_sin_cartas_por_fecha_sugiere_completarlo(self):
         resp = self._subir_n(2, fechas_audiencia=f"{self._futura(60)}\n{self._futura(61)}")
-        self.assertContains(resp, "completa «Cartas por fecha»")
+        self.assertContains(resp, "elige «Por cantidad de cartas»")
 
     def test_las_fechas_insuficientes_se_rechazan_antes_de_preguntar_por_repetidas(self):
         self._subir_n(2, fechas_audiencia=self._futura(60))
@@ -320,10 +323,15 @@ class AgendaDesactivadaTest(TestCase):
         }
         self.assertNotContains(self.client.post("/subir/", datos, follow=True), "Revisa la fecha de citación")
 
-    @override_settings(JPLTAG_AGENDA_ACTIVA=True)
-    def test_agenda_activa_avisa_que_ignora_las_fechas_de_audiencia(self):
-        resp = self._subir("CITACION", fechas=self._futura())
-        self.assertContains(resp, "se ignoraron las fechas de audiencia")
+    def test_con_agenda_se_ignoran_las_fechas_escritas_y_la_fecha_citacion(self):
+        resp = self._subir("CITACION", fechas="esto no es una fecha", citaciones=[self._futura(30), self._futura(31)],
+                           origen="AGENDA")
+        corrida = GeneracionCartas.objects.get()
+        self.assertEqual(corrida.avisos["origen_audiencia"], "AGENDA")
+        self.assertContains(resp, "se ignoró la FECHA CITACIÓN de la nómina")
+        self.assertContains(resp, "Agenda del Juzgado")
+        texto = self._texto_de_las_cartas(corrida)
+        self.assertEqual(texto.count(f"el día {self.bloque.fecha:%d/%m/%Y}, a las 09:30 hrs."), 2)
 
     def test_el_log_no_anota_a_todas_como_sin_cupo(self):
         self._subir("CITACION")
@@ -333,25 +341,22 @@ class AgendaDesactivadaTest(TestCase):
 
     def test_las_pantallas_lo_dicen(self):
         subir = self.client.get("/subir/")
-        self.assertContains(subir, "Por ahora las cartas no usan la agenda")
-        self.assertContains(subir, '<span class="chip">Fecha del Juzgado</span>')
         self.assertContains(subir, "Fechas de audiencia")
         self.assertContains(subir, "Reg N°")
-        self.assertNotContains(subir, "Usa la agenda")
+        # Sin generaciones previas parte en «Fechas del Juzgado», por folios.
+        self.assertContains(subir, 'name="origen_audiencia" value="FECHAS"', html=False)
+        self.assertRegex(subir.content.decode(), r'value="FECHAS"[^>]*checked')
+        self.assertRegex(subir.content.decode(), r'value="FOLIOS"[^>]*checked')
+        self.assertContains(subir, "5 cupos libres")
         agenda = self.client.get("/agenda/?juzgado=jpl1")
         self.assertEqual(agenda.status_code, 200)
-        self.assertContains(agenda, "las citaciones salen con la fecha que fija el Juzgado")
-
-    def test_el_panel_lo_dice(self):
-        self.assertContains(self.client.get("/"), "Las cartas todavía no usan la agenda")
+        self.assertContains(agenda, "eliges «Agenda»")
 
     def test_sin_rol_en_la_nomina_el_resultado_lo_avisa(self):
         resp = self._subir("CITACION", roles=("", ""))
         self.assertContains(resp, "2 filas de la nómina no traen ROL")
 
-    @override_settings(JPLTAG_AGENDA_ACTIVA=True)
-    def test_con_la_agenda_activa_vuelve_a_tomar_cupos(self):
-        self.assertContains(self.client.get("/subir/"), "Usa la agenda")
-        self._subir("CITACION")
+    def test_con_agenda_vuelve_a_tomar_cupos(self):
+        self._subir("CITACION", origen="AGENDA")
         self.bloque.refresh_from_db()
         self.assertEqual(self.bloque.cupos_usados, 2)

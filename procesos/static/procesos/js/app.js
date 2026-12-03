@@ -257,6 +257,219 @@
     pintar();
   });
 
+  // «Generar cartas»: muestra solo lo que aplica a lo elegido, una vista
+  // previa de las fechas escritas y el repaso de cómo saldrán las cartas.
+  // Todo con textContent: nada de lo que escribe la persona se interpreta
+  // como HTML. Lo que vale es lo que valida el servidor; esto solo ayuda.
+  (function () {
+    var form = doc.querySelector("form[data-generar]");
+    if (!form) { return; }
+    var el = form.elements;
+    var vista = form.querySelector("[data-vista-fechas]");
+    var repaso = form.querySelector("[data-repaso]");
+    var DIA = new Intl.DateTimeFormat("es-CL", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    var NUM = new Intl.NumberFormat("es-CL");
+    var HORA = "(\\d{1,2}[:.]\\d{2})\\s*(?:hrs?\\.?|horas|h)?";
+    // Igual que motor/audiencias.py: entre la fecha y la hora, espacio o coma.
+    var SEP = "(?:\\s*,\\s*|\\s+)(?:a\\s+las\\s+)?";
+    var LINEA = new RegExp("^\\s*(?:(\\d+)\\s*(?:-|–|—|a|hasta)\\s*(\\d+)\\s*[:=]?\\s*)?(\\d{1,2}/\\d{1,2}/\\d{4})(?:" + SEP + HORA + ")?\\s*$", "i");
+    var FECHA_HORA = new RegExp("^\\s*(\\d{1,2}/\\d{1,2}/\\d{4})(?:" + SEP + HORA + ")?\\s*$", "i");
+    var ENTRE_FECHAS = /\s*,\s*(?=\d{1,2}\/\d{1,2}\/\d{4})/;
+
+    function marcado(nombre) {
+      var r = form.querySelector('input[name="' + nombre + '"]:checked');
+      return r ? r.value : "";
+    }
+    function marcar(nombre, valor) {
+      var r = form.querySelector('input[name="' + nombre + '"][value="' + valor + '"]');
+      if (r) { r.checked = true; }
+    }
+    function etiqueta(nombre) {
+      var r = form.querySelector('input[name="' + nombre + '"]:checked');
+      var l = r && r.closest("label");
+      var t = l && l.querySelector(".opcion__titulo, .segmento__titulo");
+      return t ? t.textContent.trim() : "";
+    }
+    function fecha(texto) {
+      var p = texto.split("/");
+      var d = parseInt(p[0], 10), m = parseInt(p[1], 10), a = parseInt(p[2], 10);
+      var f = new Date(Date.UTC(a, m - 1, d));
+      return f.getUTCDate() === d && f.getUTCMonth() === m - 1 ? f : null;
+    }
+    function hora(texto) {
+      if (!texto) { return ""; }
+      var p = texto.split(/[:.]/);
+      var h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+      return h > 23 || m > 59 ? null : ("0" + h).slice(-2) + ":" + ("0" + m).slice(-2);
+    }
+
+    // Una fila por línea escrita: {col, fecha, hora} o {col, error}.
+    function leerFechas() {
+      var cantidad = marcado("reparto") === "CANTIDAD";
+      var porFecha = parseInt(el.cartas_por_fecha && el.cartas_por_fecha.value, 10);
+      var filas = [], vistos = {}, rangos = [], n = 0, desdeCarta = 1;
+      var lineas = [];
+      (el.fechas_audiencia.value || "").replace(/[\u200b\u200c\u200d\u2060\ufeff]/g, "").split("\n").forEach(function (linea, i) {
+        (cantidad ? linea.split(ENTRE_FECHAS) : [linea]).forEach(function (t) { lineas.push([i + 1, t]); });
+      });
+      lineas.forEach(function (par) {
+        var linea = par[1];
+        if (!linea.trim()) { return; }
+        n += 1;
+        var m = (cantidad ? FECHA_HORA : LINEA).exec(linea);
+        var fila = { linea: par[0] };
+        if (!m) {
+          fila.error = "«" + linea.trim() + "» no se entiende";
+          filas.push(fila);
+          return;
+        }
+        var f = fecha(cantidad ? m[1] : m[3]);
+        var h = hora(cantidad ? m[2] : m[4]);
+        if (!f) { fila.error = "la fecha no existe"; }
+        else if (h === null) { fila.error = "la hora no es válida (00:00 a 23:59)"; }
+        fila.fecha = f;
+        fila.hora = h;
+        if (cantidad) {
+          var clave = (f ? f.getTime() : m[1]) + " " + h;
+          if (!fila.error && vistos[clave]) { fila.error = "fecha repetida"; }
+          vistos[clave] = true;
+          fila.col = porFecha > 0
+            ? "Cartas " + NUM.format(desdeCarta) + "–" + NUM.format(desdeCarta + porFecha - 1)
+            : "Fecha " + n;
+          if (porFecha > 0) { desdeCarta += porFecha; }
+        } else if (m[1]) {
+          var d = parseInt(m[1], 10), hs = parseInt(m[2], 10);
+          fila.col = NUM.format(d) + " – " + NUM.format(hs);
+          if (!fila.error && d > hs) { fila.error = "el folio inicial es mayor que el final"; }
+          rangos.push([d, hs, fila]);
+        } else {
+          fila.col = "Toda la nómina";
+          fila.global = true;
+        }
+        filas.push(fila);
+      });
+      if (!cantidad) {
+        rangos.sort(function (a, b) { return a[0] - b[0]; });
+        for (var k = 1; k < rangos.length; k += 1) {
+          if (rangos[k][0] <= rangos[k - 1][1] && !rangos[k][2].error) { rangos[k][2].error = "se solapa con otro bloque"; }
+        }
+        if (filas.length > 1 && filas.some(function (f) { return f.global; })) {
+          filas.forEach(function (f) { if (f.global && !f.error) { f.error = "una fecha sola va sin otras líneas"; } });
+        }
+      }
+      return { filas: filas, cantidad: cantidad, porFecha: porFecha };
+    }
+
+    function pintarVista(lectura) {
+      if (!vista) { return; }
+      var cuerpo = vista.querySelector("[data-vista-filas]");
+      var titulo = vista.querySelector("[data-vista-titulo]");
+      vista.querySelector("[data-vista-col]").textContent = lectura.cantidad ? "Cartas" : "Folios";
+      while (cuerpo.firstChild) { cuerpo.removeChild(cuerpo.firstChild); }
+      vista.hidden = lectura.filas.length === 0;
+      var errores = 0, conHora = 0, dias = [];
+      lectura.filas.forEach(function (f) {
+        var tr = doc.createElement("tr");
+        var c1 = doc.createElement("td"), c2 = doc.createElement("td"), c3 = doc.createElement("td");
+        if (f.error) {
+          errores += 1;
+          tr.className = "con-error";
+          c1.textContent = "Línea " + f.linea;
+          c2.textContent = f.error;
+          c2.colSpan = 2;
+          tr.appendChild(c1); tr.appendChild(c2);
+        } else {
+          c1.textContent = f.col;
+          c2.textContent = DIA.format(f.fecha).replace(/\./g, "");
+          c3.textContent = f.hora ? f.hora + " hrs." : "sin hora";
+          if (!f.hora) { c3.className = "sin-hora"; } else { conHora += 1; }
+          dias.push(f.fecha.getTime());
+          tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3);
+        }
+        cuerpo.appendChild(tr);
+      });
+      var n = lectura.filas.length;
+      if (errores) {
+        titulo.textContent = errores === 1 ? "Hay 1 línea por corregir" : "Hay " + errores + " líneas por corregir";
+      } else if (n) {
+        var desde = Math.min.apply(null, dias), hasta = Math.max.apply(null, dias);
+        var rango = desde === hasta ? "el " + DIA.format(new Date(desde)) : "del " + DIA.format(new Date(desde)) + " al " + DIA.format(new Date(hasta));
+        titulo.textContent = (lectura.cantidad ? n + (n === 1 ? " fecha" : " fechas") : (n === 1 && lectura.filas[0].global ? "Una fecha para toda la nómina" : n + (n === 1 ? " bloque de folios" : " bloques de folios")))
+          + ", " + rango.replace(/\./g, "") + (conHora === n ? ", con hora" : conHora ? ", algunas con hora" : ", sin hora");
+      }
+      titulo.classList.toggle("vista-fechas__titulo--error", errores > 0);
+    }
+
+    function siguienteReg(reg) {
+      var m = /^(.*?)(\d+)$/.exec(reg);
+      if (!m) { return null; }
+      var numero = (parseInt(m[2], 10) + 1).toString();
+      while (numero.length < m[2].length) { numero = "0" + numero; }
+      return m[1] + numero;
+    }
+
+    function poner(item, estado, texto) {
+      var fila = repaso.querySelector('[data-repaso-item="' + item + '"]');
+      fila.setAttribute("data-estado", estado);
+      fila.querySelector("[data-repaso-valor]").textContent = texto;
+      return estado === "ok";
+    }
+
+    function pintarRepaso(lectura) {
+      if (!repaso) { return; }
+      var listos = 0;
+      var archivo = el.nomina && el.nomina.files && el.nomina.files[0];
+      var guardada = el.nomina_guardada && el.nomina_guardada.value;
+      listos += poner("nomina", archivo || guardada ? "ok" : "falta",
+        archivo ? archivo.name : guardada ? "La que ya subiste" : "Falta elegir el Excel");
+      var tipo = marcado("tipo_carta");
+      listos += poner("tipo", tipo ? "ok" : "falta", etiqueta("tipo_carta") || "Elige el tipo");
+      var aud;
+      if (tipo === "SENTENCIA") {
+        var fs = el.fecha_audiencia.value;
+        aud = fs ? ["ok", "Sentencia del " + fs.split("-").reverse().join("/")] : ["falta", "Falta la fecha de la sentencia"];
+      } else if (marcado("origen_audiencia") === "AGENDA") {
+        var cupos = parseInt(form.querySelector(".panel-agenda").getAttribute("data-cupos"), 10) || 0;
+        aud = cupos ? ["ok", "Agenda: " + NUM.format(cupos) + (cupos === 1 ? " cupo libre" : " cupos libres")] : ["error", "La agenda no tiene cupos libres"];
+      } else {
+        var malas = lectura.filas.filter(function (f) { return f.error; }).length;
+        var buenas = lectura.filas.length - malas;
+        if (!lectura.filas.length) { aud = ["falta", "Faltan las fechas de audiencia"]; }
+        else if (malas) { aud = ["error", malas === 1 ? "1 línea por corregir" : malas + " líneas por corregir"]; }
+        else if (lectura.cantidad && !(lectura.porFecha > 0)) { aud = ["falta", buenas + (buenas === 1 ? " fecha" : " fechas") + "; falta «Cartas por fecha»"]; }
+        else if (lectura.cantidad) { aud = ["ok", buenas + (buenas === 1 ? " fecha" : " fechas") + ", " + NUM.format(lectura.porFecha) + " cartas cada una"]; }
+        else { aud = ["ok", lectura.filas[0].global ? "Una fecha para toda la nómina" : buenas + (buenas === 1 ? " bloque por folios" : " bloques por folios")]; }
+      }
+      listos += poner("audiencia", aud[0], aud[1]);
+      var reg = (el.reg.value || "").trim();
+      var r2 = reg && siguienteReg(reg);
+      listos += poner("reg", r2 ? "ok" : reg ? "error" : "falta",
+        r2 ? reg + ", " + r2 + ", " + siguienteReg(r2) + "…" : reg ? "Debe terminar en un número" : "Falta el de la primera carta");
+      var nombre = (el.nombre_firmante.value || "").trim();
+      var cargo = el.cargo_firma.value ? el.cargo_firma.options[el.cargo_firma.selectedIndex].text : "";
+      listos += poner("firma", nombre && cargo ? "ok" : "falta",
+        nombre && cargo ? nombre + " · " + cargo : nombre ? nombre + " · falta el cargo" : "Falta quién firma");
+      repaso.querySelector("[data-repaso-avance]").textContent =
+        listos === 5 ? "Todo listo para generar." : listos + " de 5 listos";
+    }
+
+    function actualizar() {
+      form.classList.toggle("es-agenda", marcado("origen_audiencia") === "AGENDA");
+      form.classList.toggle("es-cantidad", marcado("reparto") === "CANTIDAD");
+      var lectura = leerFechas();
+      pintarVista(lectura);
+      pintarRepaso(lectura);
+    }
+
+    // Sin elección previa: como decide el servidor.
+    if (!marcado("origen_audiencia")) { marcar("origen_audiencia", "FECHAS"); }
+    if (!marcado("reparto")) { marcar("reparto", el.cartas_por_fecha && el.cartas_por_fecha.value ? "CANTIDAD" : "FOLIOS"); }
+    if (repaso) { repaso.hidden = false; }
+    form.addEventListener("input", actualizar);
+    form.addEventListener("change", actualizar);
+    actualizar();
+  })();
+
   // Si la persona vuelve con "Atrás", el navegador puede restaurar la página
   // con el estado de espera encendido: se apaga.
   window.addEventListener("pageshow", function (e) {

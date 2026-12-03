@@ -12,6 +12,9 @@ from nucleo.models import BloqueHorario, Juzgado, TipoCarta, ahora_local
 
 from .generacion import INCLUIR_REPETIDAS, OMITIR_REPETIDAS
 
+ORIGEN_FECHAS, ORIGEN_AGENDA = "FECHAS", "AGENDA"
+REPARTO_FOLIOS, REPARTO_CANTIDAD = "FOLIOS", "CANTIDAD"
+
 
 class IngresarForm(AuthenticationForm):
     """Mismos textos que el resto de la interfaz (tú, español de Chile)."""
@@ -73,18 +76,34 @@ class SubirNominaForm(forms.Form):
             "max_length": "El Reg N° es demasiado largo (máximo 40 caracteres).",
         },
     )
+    origen_audiencia = forms.ChoiceField(
+        label="De dónde sale la audiencia", required=False, initial=ORIGEN_FECHAS,
+        choices=[(ORIGEN_FECHAS, "Fechas del Juzgado"), (ORIGEN_AGENDA, "Agenda")],
+        widget=forms.RadioSelect, error_messages={"invalid_choice": "Elige «Fechas del Juzgado» o «Agenda»."},
+    )
+    # Sin valor inicial a propósito: si la persona no elige, se deduce de si
+    # escribió «Cartas por fecha» (así funcionaba antes de existir este campo).
+    reparto = forms.ChoiceField(
+        label="Cómo se reparten las fechas", required=False,
+        choices=[(REPARTO_FOLIOS, "Por folios del ROL"), (REPARTO_CANTIDAD, "Por cantidad de cartas")],
+        widget=forms.RadioSelect,
+        error_messages={"invalid_choice": "Elige «Por folios del ROL» o «Por cantidad de cartas»."},
+    )
     fechas_audiencia = forms.CharField(
         label="Fechas de audiencia", required=False,
-        widget=forms.Textarea(attrs={"rows": 3, "placeholder": "127795-129000 14/12/2026\n129001-131500 15/12/2026"}),
+        widget=forms.Textarea(attrs={
+            "rows": 4, "spellcheck": "false", "autocomplete": "off",
+            "placeholder": "127795-129000 14/12/2026 09:30\n129001-131500 15/12/2026 11:00",
+        }),
         help_text=(
-            "Las fija el Juzgado. Por bloque de folios, una línea por bloque: «desde-hasta dd/mm/aaaa»; "
-            "una sola fecha para toda la nómina: solo la fecha. Si el Juzgado reparte por cantidad de personas, "
-            "escribe una fecha por línea y completa «Cartas por fecha». La hora no se imprime."
+            "Las fija el Juzgado. Por folios: una línea por bloque, «desde-hasta dd/mm/aaaa HH:MM»; "
+            "para toda la nómina, solo la fecha. Por cantidad: una fecha por línea. La hora es opcional: "
+            "si la escribes, la carta dice «a las HH:MM hrs.»."
         ),
     )
     cartas_por_fecha = forms.IntegerField(
         label="Cartas por fecha", required=False, min_value=1, max_value=100000,
-        help_text="Opcional. Con 300, las primeras 300 cartas citan a la primera fecha, las siguientes 300 a la segunda, y así.",
+        help_text="Con 300, las primeras 300 cartas citan a la primera fecha, las siguientes 300 a la segunda, y así.",
         error_messages={"min_value": "Escribe 1 o un número mayor.", "invalid": "Escribe un número entero, por ejemplo 300."},
     )
     nomina = forms.FileField(
@@ -125,6 +144,10 @@ class SubirNominaForm(forms.Form):
         required=False, widget=forms.RadioSelect,
     )
 
+    # El tipo de carta para el que se respondió «repetidas»: si después se
+    # cambia el tipo, hay que volver a preguntar (otra familia de cartas).
+    repetidas_para = forms.CharField(required=False, widget=forms.HiddenInput)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         tope = settings.JPLTAG_MAX_CARTAS_POR_ARCHIVO
@@ -154,19 +177,37 @@ class SubirNominaForm(forms.Form):
             self.add_error("nomina", "Elige el Excel de la nómina del mes.")
         tipo = datos.get("tipo_carta")
         texto = (datos.get("fechas_audiencia") or "").strip()
-        if tipo != TipoCarta.SENTENCIA and (texto or not settings.JPLTAG_AGENDA_ACTIVA):
+        if datos.get("repetidas") and datos.get("repetidas_para") and datos["repetidas_para"] != tipo:
+            datos["repetidas"] = ""
+        datos["origen_audiencia"] = datos.get("origen_audiencia") or ORIGEN_FECHAS
+        if not datos.get("reparto"):
+            datos["reparto"] = REPARTO_CANTIDAD if datos.get("cartas_por_fecha") else REPARTO_FOLIOS
+        datos["usar_agenda"] = tipo != TipoCarta.SENTENCIA and datos["origen_audiencia"] == ORIGEN_AGENDA
+        # Lo que no aplica a lo elegido está escondido en la pantalla: un error
+        # ahí no se podría corregir, así que no cuenta.
+        if tipo == TipoCarta.SENTENCIA or datos["usar_agenda"] or datos["reparto"] != REPARTO_CANTIDAD:
+            self.errors.pop("cartas_por_fecha", None)
+            datos["cartas_por_fecha"] = None
+        if tipo == TipoCarta.SENTENCIA or datos["usar_agenda"]:
+            self.errors.pop("reparto", None)
+        if tipo != TipoCarta.SENTENCIA and not datos["usar_agenda"]:
+            por_cantidad = datos["reparto"] == REPARTO_CANTIDAD
+            if por_cantidad and not datos.get("cartas_por_fecha") and "cartas_por_fecha" not in self.errors:
+                self.add_error("cartas_por_fecha", "Indica cuántas cartas van a cada fecha (por ejemplo 300).")
             if not texto:
                 self.add_error("fechas_audiencia", "Escribe las fechas de audiencia que fijó el Juzgado: van escritas en la carta.")
             else:
+                ahora = ahora_local()
+                hoy, hora = ahora.date(), ahora.time().replace(second=0, microsecond=0)
                 try:
-                    if datos.get("cartas_por_fecha"):
-                        datos["fechas_tanda"] = parsear_fechas_por_tanda(texto)
+                    if por_cantidad:
+                        datos["fechas_tanda"] = parsear_fechas_por_tanda(texto, hoy=hoy, ahora=hora)
                     else:
-                        datos["bloques_audiencia"] = parsear_fechas_audiencia(texto)
+                        datos["bloques_audiencia"] = parsear_fechas_audiencia(texto, hoy=hoy, ahora=hora)
                 except ValueError as exc:
                     extra = ""
-                    if not datos.get("cartas_por_fecha") and len(texto.splitlines()) > 1:
-                        extra = " Si son varias fechas repartidas por cantidad de cartas, completa «Cartas por fecha»."
+                    if not por_cantidad and len(texto.splitlines()) > 1:
+                        extra = " Si son varias fechas repartidas por cantidad de cartas, elige «Por cantidad de cartas»."
                     self.add_error("fechas_audiencia", str(exc) + extra)
         if datos.get("tipo_carta") == TipoCarta.SENTENCIA and not datos.get("fecha_audiencia"):
             self.add_error(

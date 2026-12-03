@@ -32,6 +32,8 @@
   <input type="hidden" name="cargo_firma" value="{{ form.cargo_firma.value }}">
   <input type="hidden" name="n_cartas_paquete" value="{{ form.n_cartas_paquete.value }}">
   <input type="hidden" name="reg" value="{{ form.reg.value|default:'' }}">
+  <input type="hidden" name="origen_audiencia" value="{{ form.origen_audiencia.value|default:'' }}">
+  <input type="hidden" name="reparto" value="{{ form.reparto.value|default:'' }}">
   <input type="hidden" name="fechas_audiencia" value="{{ form.fechas_audiencia.value|default:'' }}">
   <input type="hidden" name="cartas_por_fecha" value="{{ form.cartas_por_fecha.value|default:'' }}">
   <section class="bloque" role="alert" aria-labelledby="repetir-titulo" tabindex="-1" data-enfocar>
@@ -60,14 +62,23 @@
   </div>
 </form>
 {% else %}
-<form method="post" enctype="multipart/form-data" class="formulario-ancho" data-procesa novalidate>
+<form method="post" enctype="multipart/form-data" class="generar" data-procesa data-generar novalidate>
   {% csrf_token %}
   <input type="hidden" name="juzgado" value="{{ juzgado.slug }}">
   {% include "procesos/_errores.html" with archivo_aviso=True %}
+  {% if rechazo %}
+  <div class="errores" role="alert" tabindex="-1" data-enfocar>
+    <h2>Falta algo para seguir</h2>
+    <p>{{ rechazo.mensaje }}</p>
+    <p class="campo__ayuda mt">La nómina «{{ rechazo.nombre_nomina }}» quedó guardada: no hace falta volver a subirla. Corrige lo indicado y presiona «Generar cartas».</p>
+  </div>
+  {% endif %}
+  {% if form.repetidas.value %}<input type="hidden" name="repetidas" value="{{ form.repetidas.value }}"><input type="hidden" name="repetidas_para" value="{{ form.tipo_carta.value }}">{% endif %}
 
+  <div class="generar__rejilla">
   <div class="pasos">
     {% if form.nomina_guardada.value and not form.nomina.errors %}
-    <section class="paso bloque">
+    <section class="paso bloque" data-paso-de="nomina">
       <h2 class="seccion__titulo">Nómina del mes<small>Ya cargada.</small></h2>
       {{ form.nomina_guardada }}
       <p><span class="estado">Lista para usar</span></p>
@@ -75,7 +86,7 @@
       {{ form.nomina.errors }}
     </section>
     {% else %}
-    <section class="paso bloque">
+    <section class="paso bloque" data-paso-de="nomina">
       <h2 class="seccion__titulo">Nómina del mes<small>El Excel que entrega la DAF, con todas las infracciones.</small></h2>
       <div class="campo">
         <div class="soltar">
@@ -89,7 +100,6 @@
         {{ form.nomina.errors }}
       </div>
     </section>
-
     {% endif %}
 
     <section class="paso bloque">
@@ -101,36 +111,106 @@
           <span class="opcion__titulo">{{ radio.choice_label }}</span>
           {% if radio.data.value == "CITACION" %}
           <span class="opcion__texto">Cita al infractor a una audiencia.</span>
-          <span class="opcion__marcas">{% if agenda_activa %}<span class="chip">Usa la agenda</span>{% else %}<span class="chip">Fecha del Juzgado</span>{% endif %}</span>
+          <span class="opcion__marcas"><span class="chip">Audiencia</span></span>
           {% elif radio.data.value == "CITACION_SENTENCIA" %}
           <span class="opcion__texto">Cita a audiencia y avisa que, si no concurre, queda condenado.</span>
-          <span class="opcion__marcas">{% if agenda_activa %}<span class="chip">Usa la agenda</span>{% else %}<span class="chip">Fecha del Juzgado</span>{% endif %}</span>
+          <span class="opcion__marcas"><span class="chip">Audiencia</span><span class="chip">Con condena</span></span>
           {% else %}
           <span class="opcion__texto">Notifica la sentencia ya dictada.</span>
-          <span class="opcion__marcas"><span class="chip">Sin agenda</span><span class="chip">Pide la fecha</span></span>
+          <span class="opcion__marcas"><span class="chip">Sin audiencia</span><span class="chip">Pide la fecha</span></span>
           {% endif %}
         </label>
         {% endfor %}
       </div>
       {{ form.tipo_carta.errors }}
-      {% if not agenda_activa %}<p class="campo__ayuda">Por ahora las cartas no usan la agenda: la audiencia sale con la fecha que fijó el Juzgado, sin hora, y no se toman cupos.</p>{% endif %}
-      <div class="campo no-sentencia">
-        <label for="{{ form.fechas_audiencia.id_for_label }}">Fechas de audiencia</label>
-        {{ form.fechas_audiencia }}
-        <span class="campo__ayuda" id="{{ form.fechas_audiencia.auto_id }}_helptext">{{ form.fechas_audiencia.help_text }}</span>
-        {{ form.fechas_audiencia.errors }}
-      </div>
-      <div class="campo no-sentencia">
-        <label for="{{ form.cartas_por_fecha.id_for_label }}">Cartas por fecha</label>
-        {{ form.cartas_por_fecha }}
-        <span class="campo__ayuda" id="{{ form.cartas_por_fecha.auto_id }}_helptext">{{ form.cartas_por_fecha.help_text }}</span>
-        {{ form.cartas_por_fecha.errors }}
-      </div>
+    </section>
+
+    <section class="paso bloque audiencia" aria-labelledby="audiencia-titulo">
+      <h2 class="seccion__titulo" id="audiencia-titulo"><span class="no-sentencia-texto">Audiencia</span><span class="solo-sentencia-texto">Fecha de la sentencia</span><small class="no-sentencia-texto">El día y la hora que dice cada carta.</small><small class="solo-sentencia-texto">Se escribe en cada carta.</small></h2>
+
       <div class="campo solo-sentencia">
         <label for="{{ form.fecha_audiencia.id_for_label }}">Fecha de la sentencia</label>
         {{ form.fecha_audiencia }}
         <span class="campo__ayuda" id="{{ form.fecha_audiencia.auto_id }}_helptext">{{ form.fecha_audiencia.help_text }}</span>
         {{ form.fecha_audiencia.errors }}
+      </div>
+
+      <div class="no-sentencia">
+        <fieldset class="segmentado" aria-describedby="origen-ayuda">
+          <legend class="campo__etiqueta">{{ form.origen_audiencia.label }}</legend>
+          <div class="segmentado__opciones">
+            {% for radio in form.origen_audiencia %}
+            <label class="segmento" for="{{ radio.id_for_label }}">
+              {{ radio.tag }}
+              <span class="segmento__titulo">{{ radio.choice_label }}</span>
+              <span class="segmento__texto">{% if radio.data.value == "AGENDA" %}Cada carta toma un cupo, con fecha y hora{% else %}Las escribes aquí: por folios o por cantidad{% endif %}</span>
+            </label>
+            {% endfor %}
+          </div>
+          <p class="campo__ayuda" id="origen-ayuda">Se elige en cada generación. La pantalla parte con lo que usó este juzgado la última vez.</p>
+        </fieldset>
+
+        <div class="panel-fechas">
+          <fieldset class="segmentado segmentado--chico">
+            <legend class="campo__etiqueta">{{ form.reparto.label }}</legend>
+            <div class="segmentado__opciones">
+              {% for radio in form.reparto %}
+              <label class="segmento" for="{{ radio.id_for_label }}">{{ radio.tag }}<span class="segmento__titulo">{{ radio.choice_label }}</span></label>
+              {% endfor %}
+            </div>
+            {{ form.reparto.errors }}
+          </fieldset>
+
+          <div class="campo">
+            <label for="{{ form.fechas_audiencia.id_for_label }}">Fechas de audiencia</label>
+            {{ form.fechas_audiencia }}
+            <span class="campo__ayuda" id="{{ form.fechas_audiencia.auto_id }}_helptext"><span class="solo-folios">Una línea por bloque: <code>desde-hasta dd/mm/aaaa HH:MM</code>. Para toda la nómina, solo la fecha.</span><span class="solo-cantidad">Una fecha por línea, en el orden en que se usan: <code>dd/mm/aaaa HH:MM</code>.</span> La hora es opcional: si la escribes, la carta dice «a las HH:MM hrs.».</span>
+            {{ form.fechas_audiencia.errors }}
+          </div>
+
+          <div class="campo solo-cantidad">
+            <label for="{{ form.cartas_por_fecha.id_for_label }}">Cartas por fecha</label>
+            {{ form.cartas_por_fecha }}
+            <span class="campo__ayuda" id="{{ form.cartas_por_fecha.auto_id }}_helptext">{{ form.cartas_por_fecha.help_text }}</span>
+            {{ form.cartas_por_fecha.errors }}
+          </div>
+
+          <div class="vista-fechas" data-vista-fechas hidden>
+            <p class="vista-fechas__titulo" data-vista-titulo aria-live="polite"></p>
+            <table class="vista-fechas__tabla">
+              <caption class="solo-lectores">Así quedan las fechas escritas</caption>
+              <thead><tr><th scope="col" data-vista-col>Folios</th><th scope="col">Día</th><th scope="col">Hora</th></tr></thead>
+              <tbody data-vista-filas></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel-agenda" data-cupos="{{ agenda.cupos_libres }}">
+          {% if agenda.cupos_libres %}
+          <div class="agenda-resumen">
+            <p class="agenda-resumen__cifra"><strong>{{ agenda.cupos_libres }}</strong> cupo{{ agenda.cupos_libres|pluralize }} libre{{ agenda.cupos_libres|pluralize }}</p>
+            <p class="agenda-resumen__texto">En {{ agenda.bloques_con_cupo }} bloque{{ agenda.bloques_con_cupo|pluralize }}{% if agenda.primero.fecha == agenda.ultimo.fecha %}, el {{ agenda.primero.fecha|date:"D j M" }}{% else %}, del {{ agenda.primero.fecha|date:"D j M" }} al {{ agenda.ultimo.fecha|date:"D j M Y" }}{% endif %}. Cada citación toma el primer cupo libre, en orden de N° de parte.</p>
+          </div>
+          <ul class="agenda-bloques">
+            {% for b in agenda.proximos %}
+            <li class="agenda-bloque">
+              <span class="agenda-bloque__dia">{{ b.fecha|date:"D j M" }}</span>
+              <span class="agenda-bloque__hora">{{ b.hora|time:"H:i" }} hrs</span>
+              <meter min="0" max="{{ b.cupos_totales }}" value="{{ b.cupos_disponibles }}" optimum="{{ b.cupos_totales }}" aria-label="{{ b.cupos_disponibles }} de {{ b.cupos_totales }} cupos libres"></meter>
+              <span class="agenda-bloque__cupos">{{ b.cupos_disponibles }} libre{{ b.cupos_disponibles|pluralize }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+          {% if agenda.mas %}<p class="campo__ayuda">Y {{ agenda.mas }} bloque{{ agenda.mas|pluralize }} más.</p>{% endif %}
+          <p class="campo__ayuda agenda-aviso-condena">Cada carta (una por patente) necesita su cupo: si no alcanzan para todas, no se genera, te dice cuántos faltan y la nómina queda guardada para seguir.</p>
+          {% else %}
+          <div class="aviso-agenda" role="note">
+            <svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#alerta"/></svg>
+            <p><strong>La agenda no tiene cupos libres.</strong> Con «Agenda» no se puede generar: agrega bloques o elige «Fechas del Juzgado».</p>
+          </div>
+          {% endif %}
+          <p><a class="enlace-flecha" href="{% url 'procesos:agenda' %}?juzgado={{ juzgado.slug }}" target="_blank" rel="noopener">Abrir la Agenda en otra pestaña<svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#derecha"/></svg></a></p>
+        </div>
       </div>
     </section>
 
@@ -146,15 +226,17 @@
 
     <section class="paso bloque">
       <h2 class="seccion__titulo">Quién firma</h2>
-      <div class="campo">
-        <label for="{{ form.nombre_firmante.id_for_label }}">Nombre</label>
-        {{ form.nombre_firmante }}
-        {{ form.nombre_firmante.errors }}
-      </div>
-      <div class="campo">
-        <label for="{{ form.cargo_firma.id_for_label }}">Cargo</label>
-        {{ form.cargo_firma }}
-        {{ form.cargo_firma.errors }}
+      <div class="campos-dos">
+        <div class="campo">
+          <label for="{{ form.nombre_firmante.id_for_label }}">Nombre</label>
+          {{ form.nombre_firmante }}
+          {{ form.nombre_firmante.errors }}
+        </div>
+        <div class="campo">
+          <label for="{{ form.cargo_firma.id_for_label }}">Cargo</label>
+          {{ form.cargo_firma }}
+          {{ form.cargo_firma.errors }}
+        </div>
       </div>
     </section>
 
@@ -177,13 +259,27 @@
     </details>
   </div>
 
+  <aside class="repaso" aria-labelledby="repaso-titulo" data-repaso hidden>
+    <h2 class="repaso__titulo" id="repaso-titulo">Así saldrán las cartas</h2>
+    <p class="repaso__avance" data-repaso-avance></p>
+    <dl class="repaso__lista">
+      <div data-repaso-item="nomina"><dt>Nómina</dt><dd data-repaso-valor></dd></div>
+      <div data-repaso-item="tipo"><dt>Tipo</dt><dd data-repaso-valor></dd></div>
+      <div data-repaso-item="audiencia"><dt>Audiencia</dt><dd data-repaso-valor></dd></div>
+      <div data-repaso-item="reg"><dt>Reg N°</dt><dd data-repaso-valor></dd></div>
+      <div data-repaso-item="firma"><dt>Firma</dt><dd data-repaso-valor></dd></div>
+    </dl>
+    <button type="submit" class="btn btn--primario btn--bloque repaso__boton">Generar cartas</button>
+  </aside>
+  </div>
+
   <div class="bloque procesando" role="status" tabindex="-1">
     <h2>Revisando la nómina</h2>
     <p class="texto-suave">Se lee el Excel y se reserva la agenda; con la nómina completa del mes toma unos 30 segundos. Después las cartas se arman en segundo plano.</p>
     <div class="barra-espera" aria-hidden="true"></div>
   </div>
 
-  <div class="acciones acciones--fija">
+  <div class="acciones acciones--fija generar__acciones">
     <button type="submit" class="btn btn--primario">Generar cartas</button>
   </div>
 </form>

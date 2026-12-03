@@ -263,11 +263,8 @@ JPLTAG_SEGUNDOS_POR_PAQUETE = env.int("JPLTAG_SEGUNDOS_POR_PAQUETE", default=120
 # salen en Word y la generación lo avisa.
 JPLTAG_PDF_ACTIVO = env.bool("JPLTAG_PDF_ACTIVO", default=False)
 JPLTAG_SOFFICE = env.str("JPLTAG_SOFFICE", default="soffice")
-# Agenda de audiencias en las cartas. Apagada mientras la nómina no traiga
-# la fecha de citación: no se reservan cupos y toda citación sale «en fecha
-# y hora a coordinar con el Juzgado». La pantalla de la Agenda sigue
-# disponible.
-JPLTAG_AGENDA_ACTIVA = env.bool("JPLTAG_AGENDA_ACTIVA", default=False)
+# La agenda de audiencias ya no tiene interruptor global: en cada
+# generación se elige «Agenda» o «Fechas del Juzgado» (ver procesos/forms.py).
 # Sin worker (pruebas, desarrollo con runserver) la misma fase 2 corre
 # dentro de la petición. En producción, siempre False.
 JPLTAG_GENERAR_EN_LA_PETICION = env.bool("JPLTAG_GENERAR_EN_LA_PETICION", default=EN_PRUEBAS)

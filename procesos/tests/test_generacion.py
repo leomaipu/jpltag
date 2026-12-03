@@ -29,7 +29,7 @@ from nucleo.models import BloqueHorario, Rol
 from procesos import generacion
 from procesos.models import ArchivoGenerado, GeneracionCartas
 
-from .fixtures import construir_nomina_xlsx, crear_juzgado, crear_usuario, fila_nomina, ingresar, CAMPOS_REG_Y_AUDIENCIA
+from .fixtures import construir_nomina_xlsx, crear_juzgado, crear_usuario, fila_nomina, ingresar, CAMPOS_AGENDA, CAMPOS_REG_Y_AUDIENCIA
 
 _TMP_SALIDAS = tempfile.mkdtemp(prefix="jpltag-pruebas-salidas-generacion-")
 
@@ -41,7 +41,7 @@ def _filas(patentes, dia=3):
     ]
 
 
-@override_settings(SALIDAS_ROOT=_TMP_SALIDAS, JPLTAG_AGENDA_ACTIVA=True)
+@override_settings(SALIDAS_ROOT=_TMP_SALIDAS)
 class _Base(TestCase):
     @classmethod
     def tearDownClass(cls):
@@ -62,7 +62,7 @@ class _Base(TestCase):
             "tipo_carta": tipo,
             "nombre_firmante": "Secretaria de Prueba",
             "cargo_firma": "SECRETARIA",
-            "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA,
+            "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         }
         if tipo == "SENTENCIA":
             datos["fecha_audiencia"] = date.today().isoformat()
@@ -289,7 +289,7 @@ class EnvioRepetidoTest(_Base):
         return self.client.post("/subir/", {
             "juzgado": "jpl1", "nomina_guardada": token, "repetidas": repetidas,
             "tipo_carta": "CITACION", "nombre_firmante": "Secretaria de Prueba",
-            "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA,
+            "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         }, follow=True)
 
     def test_generar_solo_las_que_faltan(self):
@@ -352,9 +352,9 @@ class EnvioRepetidoTest(_Base):
         resp = self.client.post("/subir/", {
             "juzgado": "jpl1", "nomina_guardada": token, "repetidas": "incluir",
             "tipo_carta": "CITACION_SENTENCIA", "nombre_firmante": "Secretaria de Prueba",
-            "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA,
+            "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         })
-        self.assertContains(resp, "Faltan 2 cupos")
+        self.assertContains(resp, "no tiene cupos libres")
         self.assertContains(resp, "quedó guardada")
         self.assertContains(resp, 'name="nomina_guardada"')
         self.assertContains(resp, 'name="repetidas" value="incluir"')
@@ -365,7 +365,7 @@ class EnvioRepetidoTest(_Base):
         self.client.post("/subir/", {
             "juzgado": "jpl1", "nomina_guardada": nuevo_token, "repetidas": "incluir",
             "tipo_carta": "CITACION_SENTENCIA", "nombre_firmante": "Secretaria de Prueba",
-            "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA,
+            "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         })
         self.assertEqual(GeneracionCartas.objects.count(), 2)
 
@@ -376,7 +376,7 @@ class EnvioRepetidoTest(_Base):
     def test_un_token_alterado_no_sirve(self):
         resp = self.client.post("/subir/", {
             "juzgado": "jpl1", "nomina_guardada": "jpl2/otra:alterado", "repetidas": "incluir",
-            "tipo_carta": "CITACION", "nombre_firmante": "X", "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA,
+            "tipo_carta": "CITACION", "nombre_firmante": "X", "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         })
         self.assertContains(resp, "La nómina guardada ya no está disponible")
 
@@ -429,20 +429,35 @@ class CitacionYSentenciaSinCupoTest(_Base):
         self.bloque.cupos_totales = 1
         self.bloque.save()
         resp = self.subir(("AAAA11", "BBBB22"), tipo="CITACION_SENTENCIA")
-        self.assertContains(resp, "Faltan 1 cupos en la agenda: hay 1 libres para 2 patentes")
+        self.assertContains(resp, "Faltan 1 cupo en la agenda: hay 1 libre para 2 cartas")
         self.assertFalse(GeneracionCartas.objects.exists())
         self.assertEqual(self.cupos_usados(), 0)
+        # la nómina queda guardada para seguir después de agregar bloques
+        self.assertContains(resp, 'name="nomina_guardada"')
+        self.assertContains(resp, "quedó guardada")
 
     def test_con_cupo_para_todas_genera(self):
         self.subir(("AAAA11", "BBBB22"), tipo="CITACION_SENTENCIA")
         self.assertEqual(GeneracionCartas.objects.get().estado, GeneracionCartas.Estado.OK)
         self.assertEqual(self.cupos_usados(), 2)
 
-    def test_la_citacion_sola_sigue_saliendo_a_coordinar(self):
+    def test_la_citacion_tambien_exige_cupo_y_sigue_con_la_nomina_guardada(self):
         self.bloque.cupos_totales = 1
         self.bloque.save()
-        self.subir(("AAAA11", "BBBB22"), tipo="CITACION")
-        self.assertEqual(GeneracionCartas.objects.get().total_sin_cupo_agenda, 1)
+        resp = self.subir(("AAAA11", "BBBB22"), tipo="CITACION")
+        self.assertContains(resp, "Faltan 1 cupo en la agenda")
+        self.assertFalse(GeneracionCartas.objects.exists())
+        self.assertEqual(self.cupos_usados(), 0)
+        # agrega cupos en la Agenda y sigue sin volver a subir el Excel
+        self.bloque.cupos_totales = 5
+        self.bloque.save()
+        datos = self.datos(("AAAA11", "BBBB22"), tipo="CITACION")
+        del datos["nomina"]
+        datos["nomina_guardada"] = resp.context["form"]["nomina_guardada"].value()
+        self.client.post("/subir/", datos, follow=True)
+        corrida = GeneracionCartas.objects.get()
+        self.assertEqual((corrida.total_patentes, corrida.total_sin_cupo_agenda), (2, 0))
+        self.assertEqual(self.cupos_usados(), 2)
 
 
 class PaqueteQueFallaTest(_Base):
@@ -504,7 +519,7 @@ class PatentesSinJuzgadoTest(_Base):
         ]
         resp = self.client.post("/subir/", {
             "nomina": construir_nomina_xlsx(filas), "tipo_carta": "CITACION",
-            "nombre_firmante": "Ana", "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA,
+            "nombre_firmante": "Ana", "cargo_firma": "SECRETARIA", "n_cartas_paquete": 50, **CAMPOS_REG_Y_AUDIENCIA, **CAMPOS_AGENDA,
         }, follow=True)
         corrida = GeneracionCartas.objects.get()
         self.assertEqual(corrida.avisos["fuera_de_todo_rango"], 1)

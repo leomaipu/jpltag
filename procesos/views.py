@@ -27,7 +27,8 @@ from motor.plantilla import ruta_plantilla_defecto
 from nucleo.models import BloqueAjuste, BloqueHorario, ConflictoUTM, Juzgado, TipoCarta, ahora_local
 
 from . import generacion, utm, utm_grafico
-from .forms import CUPOS_MAXIMOS, BloqueEditarForm, BloqueHorarioForm, BloqueSerieForm, IngresarForm, PlantillaJuzgadoForm, SubirNominaForm
+from .forms import (CUPOS_MAXIMOS, ORIGEN_AGENDA, ORIGEN_FECHAS, REPARTO_CANTIDAD, REPARTO_FOLIOS,
+                    BloqueEditarForm, BloqueHorarioForm, BloqueSerieForm, IngresarForm, PlantillaJuzgadoForm, SubirNominaForm)
 from .models import ArchivoGenerado, GeneracionCartas
 from .permisos import (
     PerfilRequeridoMixin,
@@ -100,11 +101,40 @@ class PanelView(PerfilRequeridoMixin, View):
 # Subir nómina → generar cartas
 # ══════════════════════════════════════════════════════════════════════
 
+def resumen_agenda(juzgado, mostrar=5):
+    """Lo que la pantalla de «Generar cartas» muestra de la Agenda: cupos
+    libres en total, desde y hasta qué día, y los próximos bloques."""
+    bloques = list(juzgado.bloques_horario.vigentes().order_by("fecha", "hora"))
+    con_cupo = [b for b in bloques if b.cupos_disponibles > 0]
+    return {
+        "cupos_libres": sum(b.cupos_disponibles for b in con_cupo),
+        "bloques_con_cupo": len(con_cupo),
+        "primero": con_cupo[0] if con_cupo else None,
+        "ultimo": con_cupo[-1] if con_cupo else None,
+        "proximos": con_cupo[:mostrar],
+        "mas": max(len(con_cupo) - mostrar, 0),
+    }
+
+
+def eleccion_anterior(juzgado):
+    """De dónde salió la audiencia y cómo se repartió en la última citación
+    de este juzgado: la pantalla parte igual, para no cambiarle la costumbre
+    a nadie. Sin generaciones previas, «Fechas del Juzgado» por folios."""
+    ultima = (GeneracionCartas.objects.filter(juzgado=juzgado, estado__in=generacion.ESTADOS_CON_CARTAS)
+              .exclude(tipo_carta=TipoCarta.SENTENCIA).order_by("-pk").only("avisos").first())
+    avisos = (ultima.avisos or {}) if ultima else {}
+    if avisos.get("origen_audiencia") == ORIGEN_AGENDA:
+        return {"origen_audiencia": ORIGEN_AGENDA, "reparto": REPARTO_FOLIOS}
+    reparto = REPARTO_CANTIDAD if avisos.get("audiencia_por_tandas") else REPARTO_FOLIOS
+    return {"origen_audiencia": ORIGEN_FECHAS, "reparto": reparto,
+            "cartas_por_fecha": avisos.get("cartas_por_fecha") or None}
+
+
 class SubirNominaView(PuedeGenerarCartasMixin, View):
-    def _pantalla(self, request, perfil, juzgado, form, *, repetido=None):
+    def _pantalla(self, request, perfil, juzgado, form, *, repetido=None, rechazo=None):
         return render(request, "procesos/subir_nomina.html", {
             "form": form, "juzgado": juzgado, "juzgados": _juzgados_visibles(perfil),
-            "repetido": repetido,
+            "repetido": repetido, "rechazo": rechazo, "agenda": resumen_agenda(juzgado),
         })
 
     def get(self, request):
@@ -113,7 +143,7 @@ class SubirNominaView(PuedeGenerarCartasMixin, View):
         if juzgado is None:
             messages.error(request, "No tienes ningún juzgado asignado o no hay ninguno configurado todavía.")
             return redirect("procesos:panel")
-        return self._pantalla(request, perfil, juzgado, SubirNominaForm())
+        return self._pantalla(request, perfil, juzgado, SubirNominaForm(initial=eleccion_anterior(juzgado)))
 
     def post(self, request):
         perfil = request.user.perfil
@@ -138,6 +168,7 @@ class SubirNominaView(PuedeGenerarCartasMixin, View):
             bloques_audiencia=datos.get("bloques_audiencia") or [],
             fechas_tanda=datos.get("fechas_tanda") or [],
             cartas_por_fecha=datos.get("cartas_por_fecha") or 0,
+            usar_agenda=datos["usar_agenda"],
         )
         if datos.get("nomina"):
             solicitud.archivo_nomina = datos["nomina"]
@@ -161,9 +192,15 @@ class SubirNominaView(PuedeGenerarCartasMixin, View):
             form = SubirNominaForm(initial={
                 **datos, "nomina_guardada": exc.token, "repetidas": None if repetido else datos.get("repetidas"),
             })
+            if not repetido:
+                # Hay que corregir algo (cupos, fechas): el formulario completo,
+                # con la nómina ya cargada, para poder cambiar lo que haga falta.
+                return self._pantalla(request, perfil, juzgado, form, rechazo={
+                    "mensaje": str(exc), "nombre_nomina": solicitud.nombre_nomina,
+                })
             return self._pantalla(request, perfil, juzgado, form, repetido={
-                "mensaje": str(exc), "nombre_nomina": solicitud.nombre_nomina, "es_pregunta": repetido,
-                "faltan": exc.n_total - exc.n_repetidas if repetido else None,
+                "mensaje": str(exc), "nombre_nomina": solicitud.nombre_nomina, "es_pregunta": True,
+                "faltan": exc.n_total - exc.n_repetidas,
             })
         return redirect("procesos:resultado", pk=corrida.pk)
 

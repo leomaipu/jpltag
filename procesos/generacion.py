@@ -22,10 +22,15 @@ Controles de preparar():
   período: se avisa y la persona elige generar solo las que faltan o todas
   de nuevo, sin volver a subir la nómina (queda guardada, ver
   firmar_nomina_guardada).
-- Con la agenda activa (settings.JPLTAG_AGENDA_ACTIVA), «Citación y
-  sentencia» exige cupo para todas las patentes: sin día de audiencia no se
-  puede condenar por no concurrir. Con la agenda apagada no se reservan
-  cupos y todas las citaciones (también esa) salen «a coordinar».
+- La persona elige en cada generación de dónde sale la audiencia
+  (SolicitudGeneracion.usar_agenda):
+  · Agenda: cada citación toma un cupo (fecha y hora) de la Agenda del
+    Juzgado. Cada carta necesita su cupo: si no alcanzan para todas, no se
+    genera (FaltanCupos) y la nómina queda guardada para seguir después de
+    agregar bloques o de cambiar a fechas.
+  · Fechas del Juzgado (por defecto): las que escribe al generar, por
+    bloque de folios del ROL o por cantidad de cartas, con hora opcional.
+    No se toman cupos.
 
 Dos tipos de problema, a propósito tratados distinto:
 - GeneracionRechazada: no se empezó. La persona ajusta algo (agrega
@@ -60,7 +65,7 @@ from django.utils import timezone
 from motor.agenda import SLOT_SIN_AGENDA, asignar_agenda
 from motor.cartas import ahora_chile
 from motor.columnas import tiene_columna
-from motor.audiencias import fecha_de_carta, fecha_de_rol, fechas_necesarias
+from motor.audiencias import cita_de_carta, cita_de_rol, fechas_necesarias, texto_cita
 from motor.reg import reg_para_carta
 from motor.agrupacion import construir_grupos, detectar_mes_predominante, filtrar_por_rango_dias
 from motor.fechas_en_letras import MESES
@@ -100,6 +105,12 @@ class GeneracionRechazada(Exception):
     subirla)."""
 
     token = ""
+
+
+class FaltanCupos(GeneracionRechazada):
+    """La agenda no alcanza para todas las cartas. La nómina queda guardada:
+    se agregan bloques en la Agenda (o se cambia a «Fechas del Juzgado») y
+    se sigue sin volver a subirla."""
 
 
 class EnvioRepetido(GeneracionRechazada):
@@ -156,13 +167,16 @@ class SolicitudGeneracion:
     nombre_nomina: str = ""
     repetidas: str = ""   # "", OMITIR_REPETIDAS o INCLUIR_REPETIDAS
     # Lo que entrega el Juzgado y se escribe en las cartas: el «Reg N°» del
-    # sobre y las fechas de audiencia [(folio_desde, folio_hasta, date)].
+    # sobre y las fechas de audiencia [(folio_desde, folio_hasta, date, hora)].
     reg: str = ""                 # el de la primera carta; sube de 1 en 1
     bloques_audiencia: list = field(default_factory=list)
     # Reparto por tandas: la primera `cartas_por_fecha` cartas citan a la
-    # primera fecha de `fechas_tanda`, las siguientes a la segunda, etc.
+    # primera (fecha, hora) de `fechas_tanda`, las siguientes a la segunda, etc.
     fechas_tanda: list = field(default_factory=list)
     cartas_por_fecha: int = 0
+    # True: la audiencia sale de la Agenda (toma cupos); False: de las fechas
+    # que escribió la persona. La sentencia no usa ninguna de las dos.
+    usar_agenda: bool = False
 
     def __post_init__(self):
         if self.archivo_nomina is not None and not self.nombre_nomina:
@@ -286,6 +300,19 @@ def _cupos_por_slot(slots):
     return Counter(tuple(slot) for slot in slots if tuple(slot) != SLOT_SIN_AGENDA)
 
 
+SIN_CUPOS_EN_LA_AGENDA = (
+    "La agenda de este juzgado no tiene cupos libres: no se puede generar con «Agenda». "
+    "Agrega bloques en la Agenda o elige «Fechas del Juzgado» y escribe las fechas de audiencia."
+)
+
+
+def _revisar_agenda_con_cupos(juzgado):
+    """Antes de preguntar nada: con la agenda vacía no hay qué preguntar.
+    (reservar_agenda lo vuelve a revisar bajo bloqueo.)"""
+    if not any(b.cupos_disponibles for b in juzgado.bloques_horario.vigentes()):
+        raise FaltanCupos(SIN_CUPOS_EN_LA_AGENDA)
+
+
 def reservar_agenda(juzgado, incluidos, crear_corrida=None, *, exigir_cupo_para_todas=False):
     """Reparte los horarios entre las patentes y descuenta los cupos, todo
     bajo el bloqueo de las filas: dos generaciones simultáneas no pueden
@@ -300,13 +327,16 @@ def reservar_agenda(juzgado, incluidos, crear_corrida=None, *, exigir_cupo_para_
     Devuelve (_Reserva, corrida)."""
     with transaction.atomic():
         pool, bloque_por_slot = pool_de_agenda(juzgado, bloquear=True)
+        if not pool and incluidos:
+            raise FaltanCupos(SIN_CUPOS_EN_LA_AGENDA)
         slots, sin_cupo = asignar_agenda(incluidos, pool)
         if exigir_cupo_para_todas and sin_cupo:
-            raise GeneracionRechazada(
-                f"Faltan {len(sin_cupo)} cupos en la agenda: hay {len(pool)} libres para "
-                f"{len(incluidos)} patentes. «Citación y sentencia» condena a quien no concurra "
-                "el día señalado, así que cada carta necesita su día y hora. Agrega bloques en "
-                "la Agenda o elige «Citación»."
+            faltan, cartas = len(sin_cupo), len(incluidos)
+            raise FaltanCupos(
+                f"Faltan {faltan} cupo{'s' if faltan != 1 else ''} en la agenda: hay {len(pool)} "
+                f"libre{'s' if len(pool) != 1 else ''} para {cartas} carta{'s' if cartas != 1 else ''} "
+                "(una por patente). Cada carta necesita su día y hora: agrega bloques en la Agenda "
+                "o elige «Fechas del Juzgado»."
             )
         tomados = descontar_cupos_usados(slots, bloque_por_slot)
         reserva = _Reserva(slots=slots, sin_cupo=sin_cupo, tomados=tomados, bloque_por_slot=bloque_por_slot)
@@ -473,7 +503,7 @@ def preparar(juzgado, usuario, solicitud):
     try:
         corrida = _preparar(juzgado, usuario, solicitud, carpeta_rel, carpeta_abs)
     except GeneracionRechazada as exc:
-        if solicitud.nomina_guardada or isinstance(exc, EnvioRepetido):
+        if solicitud.nomina_guardada or isinstance(exc, (EnvioRepetido, FaltanCupos)):
             # Queda guardada esperando la respuesta (o que se corrija lo que
             # faltaba, p. ej. cupos): no hay que volver a subirla.
             (carpeta_abs / RECLAMADA).unlink(missing_ok=True)
@@ -521,9 +551,11 @@ def _preparar(juzgado, usuario, solicitud, carpeta_rel, carpeta_abs):
         # El paquete se revisa antes de preguntar por las repetidas: así no se
         # pregunta algo para rechazarlo después.
         _revisar_paquete(len(incluidos), solicitud.n_cartas_paquete)
+        if solicitud.usar_agenda and tipo_carta != TipoCarta.SENTENCIA:
+            _revisar_agenda_con_cupos(juzgado)
         # Antes de preguntar por las repetidas (peor caso: se incluyen todas): la
         # pantalla de repetidas no permite corregir fechas.
-        if solicitud.fechas_tanda and tipo_carta != TipoCarta.SENTENCIA and not settings.JPLTAG_AGENDA_ACTIVA:
+        if solicitud.fechas_tanda and tipo_carta != TipoCarta.SENTENCIA and not solicitud.usar_agenda:
             necesarias = fechas_necesarias(len(incluidos), solicitud.cartas_por_fecha)
             if necesarias > len(solicitud.fechas_tanda):
                 raise GeneracionRechazada(
@@ -575,10 +607,12 @@ def _preparar(juzgado, usuario, solicitud, carpeta_rel, carpeta_abs):
             _registrar_archivo(corrida, ruta_log, ArchivoGenerado.Tipo.LOG_ERRORES)
             return corrida
 
-        if tipo_carta == TipoCarta.SENTENCIA or not settings.JPLTAG_AGENDA_ACTIVA:
-            # La sentencia ya está dictada: no cita a ninguna audiencia. Con
-            # la agenda apagada, toda citación sale «a coordinar». En ambos
-            # casos no se asigna agenda ni se gastan cupos.
+        if tipo_carta != TipoCarta.SENTENCIA:
+            avisos["origen_audiencia"] = "AGENDA" if solicitud.usar_agenda else "FECHAS"
+        if tipo_carta == TipoCarta.SENTENCIA or not solicitud.usar_agenda:
+            # La sentencia ya está dictada: no cita a ninguna audiencia. Sin
+            # agenda, la citación lleva las fechas que escribió la persona. En
+            # ambos casos no se asigna agenda ni se gastan cupos.
             reserva = _Reserva()
             if tipo_carta != TipoCarta.SENTENCIA:
                 avisos["agenda_desactivada"] = True
@@ -596,12 +630,13 @@ def _preparar(juzgado, usuario, solicitud, carpeta_rel, carpeta_abs):
                         avisos["condena_sin_fecha"] = sin_dia
             with transaction.atomic():
                 return _encolar(reserva)
-        if solicitud.bloques_audiencia or tiene_columna(df_limpio, "FECHA_CITA"):
-            # Con la agenda activa manda la agenda; que la persona lo sepa.
+        if tiene_columna(df_limpio, "FECHA_CITA"):
+            # Se eligió la agenda: manda ella, no la FECHA CITACIÓN de la nómina.
             avisos["citacion_ignorada_por_agenda"] = True
         _, corrida = reservar_agenda(
             juzgado, incluidos, _encolar,
-            exigir_cupo_para_todas=(tipo_carta == TipoCarta.CITACION_SENTENCIA),
+            # Con agenda, toda carta lleva su cupo: ninguna sale «a coordinar».
+            exigir_cupo_para_todas=True,
         )
         return corrida
     except GeneracionRechazada:
@@ -631,21 +666,28 @@ def _citaciones_de_la_nomina(df, incluidos, bloques=(), tandas=((), 0)):
         # El Juzgado reparte por cantidad de cartas: no importa el ROL ni la nómina.
         reparto = Counter()
         for i, pat in enumerate(incluidos):
-            fecha = fecha_de_carta(fechas_tanda, por_fecha, i)
-            slots[pat] = (fecha.strftime("%d/%m/%Y"), "")
-            reparto[fecha] += 1
-        avisos["audiencia_por_tandas"] = [[f.strftime("%d/%m/%Y"), n] for f, n in sorted(reparto.items())]
+            fecha, hora = cita_de_carta(fechas_tanda, por_fecha, i)
+            slots[pat] = (fecha.strftime("%d/%m/%Y"), hora)
+            reparto[(fecha, hora)] += 1
+        avisos["audiencia_por_tandas"] = [[texto_cita(f, h), n] for (f, h), n in sorted(reparto.items())]
+        avisos["cartas_por_fecha"] = por_fecha
+        if any(h for _, h in reparto):
+            avisos["audiencia_con_hora"] = True
         return slots, avisos
     pendientes = incluidos
     if bloques:
         avisos["audiencia_desde_formulario"] = True
         pendientes, distintas, causas_fuera = {}, [], 0
         for pat, g in incluidos.items():
-            fechas = [fecha_de_rol(bloques, c.get("rol_raw")) for c in g["causas"]]
-            cubiertas = [f for f in fechas if f]
-            causas_fuera += len(fechas) - len(cubiertas)
+            citas = [cita_de_rol(bloques, c.get("rol_raw")) for c in g["causas"]]
+            cubiertas = [c for c in citas if c]
+            causas_fuera += len(citas) - len(cubiertas)
             if cubiertas:
-                slots[pat] = (min(cubiertas).strftime("%d/%m/%Y"), "")
+                # La más temprana; el mismo día, la que trae hora.
+                fecha, hora = min(cubiertas, key=lambda c: (c[0], c[1] == "", c[1]))
+                slots[pat] = (fecha.strftime("%d/%m/%Y"), hora)
+                if hora:
+                    avisos["audiencia_con_hora"] = True
                 if len(set(cubiertas)) > 1:
                     distintas.append(g.get("placa", pat))
             else:

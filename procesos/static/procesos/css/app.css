@@ -2784,3 +2784,518 @@ input[readonly] {
 
   .utm-libro__quien { text-align: right; }
 }
+
+/* ── Generar cartas: pasos + repaso en vivo (dic-2026) ──────────────── */
+/* Sin JavaScript se ve todo el formulario y el servidor decide; con JS (o
+   :has) se muestra solo lo que aplica a lo elegido. */
+textarea {
+  width: 100%;
+  min-height: 7.5rem;
+  padding: 12px 14px;
+  border: 1.5px solid var(--linea-fuerte);
+  border-radius: var(--r-campo);
+  background: #fff;
+  color: var(--azul);
+  font: 400 0.98rem/1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  resize: vertical;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: var(--azul);
+  box-shadow: 0 0 0 4px rgb(51 204 204 / 0.35);
+}
+
+textarea::placeholder {
+  color: var(--tinta-3);
+}
+
+.campo__ayuda code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--tinte);
+  color: var(--azul);
+  font: 500 0.82rem ui-monospace, Menlo, Consolas, monospace;
+  white-space: nowrap;
+}
+
+.generar {
+  max-width: 820px;
+}
+
+.generar__rejilla {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+form.enviando .repaso {
+  display: none;
+}
+
+/* títulos del paso 3: «Audiencia» o «Fecha de la sentencia» */
+.seccion__titulo .solo-sentencia-texto {
+  display: none;
+}
+
+.generar:has(.tarjetas-tipo input[value="SENTENCIA"]:checked) .seccion__titulo .no-sentencia-texto,
+.es-sentencia .seccion__titulo .no-sentencia-texto {
+  display: none;
+}
+
+.generar:has(.tarjetas-tipo input[value="SENTENCIA"]:checked) .seccion__titulo .solo-sentencia-texto,
+.es-sentencia .seccion__titulo .solo-sentencia-texto {
+  display: block;
+}
+
+.generar:has(.tarjetas-tipo input[value="SENTENCIA"]:checked) .audiencia .solo-sentencia,
+.es-sentencia .audiencia .solo-sentencia {
+  display: grid;
+}
+
+.generar:has(.tarjetas-tipo input[value="SENTENCIA"]:checked) .audiencia .no-sentencia,
+.es-sentencia .audiencia .no-sentencia {
+  display: none;
+}
+
+.seccion__titulo small.no-sentencia-texto,
+.seccion__titulo small.solo-sentencia-texto {
+  grid-column: 2;
+}
+
+/* control segmentado (radio): Agenda / Fechas, Folios / Cantidad */
+.segmentado {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.segmentado legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.segmentado__opciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--tinte);
+}
+
+.segmento {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  color: var(--tinta-2);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.segmento:hover {
+  color: var(--azul);
+  background: rgb(255 255 255 / 0.6);
+}
+
+.segmento input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmento__titulo {
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.segmento__texto {
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: var(--tinta-3);
+}
+
+.segmento:has(input:checked) {
+  border-color: var(--azul);
+  background: #fff;
+  color: var(--azul);
+  box-shadow: var(--sombra);
+}
+
+.segmento:has(input:checked) .segmento__titulo::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 8px 1px 0;
+  border-radius: 50%;
+  background: var(--magenta);
+  vertical-align: middle;
+}
+
+.segmento:has(input:focus-visible) {
+  outline: 3px solid var(--magenta-texto);
+  outline-offset: 2px;
+}
+
+.segmentado--chico .segmento {
+  min-height: 44px;
+  padding: 8px 12px;
+  text-align: center;
+}
+
+.no-sentencia > * + *,
+.panel-fechas > * + *,
+.panel-agenda > * + * {
+  margin-top: 20px;
+}
+
+.no-sentencia .campo + .campo {
+  margin-top: 20px;
+}
+
+/* qué panel se ve: con :has o con las clases que pone app.js */
+@supports selector(:has(*)) {
+  .generar:has([name="origen_audiencia"][value="AGENDA"]:checked) .panel-fechas,
+  .generar:not(:has([name="origen_audiencia"][value="AGENDA"]:checked)) .panel-agenda,
+  .generar:has([name="reparto"][value="CANTIDAD"]:checked) .solo-folios,
+  .generar:not(:has([name="reparto"][value="CANTIDAD"]:checked)) .solo-cantidad {
+    display: none;
+  }
+}
+
+.js .generar.es-agenda .panel-fechas,
+.js .generar:not(.es-agenda) .panel-agenda,
+.js .generar.es-cantidad .solo-folios,
+.js .generar:not(.es-cantidad) .solo-cantidad {
+  display: none;
+}
+
+/* vista previa de las fechas escritas */
+.vista-fechas {
+  border: 1.5px solid var(--linea);
+  border-radius: 16px 16px 8px 8px;
+  background: var(--fondo);
+  overflow: hidden;
+}
+
+.vista-fechas[hidden] {
+  display: none;
+}
+
+.vista-fechas__titulo {
+  padding: 12px 16px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--linea);
+  background: #fff;
+}
+
+.vista-fechas__titulo--error {
+  color: var(--magenta-texto);
+}
+
+.vista-fechas__tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.vista-fechas__tabla th {
+  padding: 8px 16px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--tinta-3);
+}
+
+.vista-fechas__tabla td {
+  padding: 10px 16px;
+  border-top: 1px solid var(--linea);
+  vertical-align: top;
+}
+
+.vista-fechas__tabla td:first-child {
+  position: relative;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.vista-fechas__tabla td:first-child::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--turquesa);
+}
+
+.vista-fechas__tabla tr:nth-child(3n + 2) td:first-child::before { background: var(--magenta); }
+.vista-fechas__tabla tr:nth-child(3n) td:first-child::before { background: var(--ambar); }
+
+.vista-fechas__tabla .sin-hora {
+  color: var(--tinta-3);
+}
+
+.vista-fechas__tabla tr.con-error td {
+  color: var(--magenta-texto);
+  background: #fff;
+}
+
+.vista-fechas__tabla tr.con-error td:first-child::before {
+  background: var(--magenta);
+}
+
+/* agenda: cupos libres */
+.agenda-resumen {
+  display: grid;
+  gap: 4px;
+}
+
+.agenda-resumen__cifra {
+  font-size: 1.05rem;
+  color: var(--tinta-2);
+}
+
+.agenda-resumen__cifra strong {
+  margin-right: 4px;
+  font-size: 2.2rem;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  color: var(--azul);
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-resumen__texto {
+  color: var(--tinta-2);
+  font-size: 0.92rem;
+}
+
+.agenda-bloques {
+  display: grid;
+  border: 1.5px solid var(--linea);
+  border-radius: 16px 16px 8px 8px;
+  overflow: hidden;
+}
+
+.agenda-bloque {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "dia cupos" "hora medidor";
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 4px;
+  padding: 10px 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-bloque + .agenda-bloque {
+  border-top: 1px solid var(--linea);
+}
+
+.agenda-bloque__dia { grid-area: dia; font-weight: 500; text-transform: capitalize; }
+.agenda-bloque__hora { grid-area: hora; color: var(--tinta-2); font-size: 0.92rem; }
+.agenda-bloque__cupos { grid-area: cupos; justify-self: end; font-size: 0.9rem; color: var(--tinta-2); }
+.agenda-bloque meter { grid-area: medidor; width: 110px; height: 8px; }
+
+.aviso-agenda {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border-left: 4px solid var(--ambar);
+  background: #fff7e6;
+  color: var(--tinta);
+}
+
+.aviso-agenda .ico {
+  width: 22px;
+  height: 22px;
+  color: var(--ambar-texto);
+}
+
+.enlace-flecha {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.enlace-flecha .ico {
+  width: 18px;
+  height: 18px;
+}
+
+/* con agenda, toda carta necesita su cupo: se destaca ese aviso */
+.agenda-aviso-condena {
+  color: var(--ambar-texto);
+  font-weight: 500;
+}
+
+.campos-dos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.campos-dos .campo + .campo {
+  margin-top: 0;
+}
+
+/* repaso en vivo: lo que va a salir, antes de generar */
+.repaso {
+  align-self: start;
+  padding: 22px 22px 20px;
+  border-radius: var(--r-tope) var(--r-tope) var(--r-base) var(--r-base);
+  background: var(--azul);
+  color: #fff;
+  box-shadow: var(--sombra);
+}
+
+.repaso[hidden] {
+  display: none;
+}
+
+.repaso__titulo {
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+
+.repaso__avance {
+  margin-top: 4px;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 0.88rem;
+}
+
+.repaso__lista {
+  display: grid;
+  gap: 0;
+  margin: 16px 0 18px;
+}
+
+.repaso__lista > div {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+}
+
+.repaso__lista > div::before {
+  content: "";
+  grid-row: span 2;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.55);
+}
+
+.repaso__lista > div[data-estado="ok"]::before {
+  border-color: var(--turquesa);
+  background: var(--turquesa);
+}
+
+.repaso__lista > div[data-estado="error"]::before {
+  border-color: var(--rosa);
+  background: var(--magenta);
+}
+
+.repaso__lista dt {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.68);
+}
+
+.repaso__lista dd {
+  margin: 1px 0 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.repaso__lista > div[data-estado="falta"] dd {
+  color: rgb(255 255 255 / 0.72);
+  font-style: italic;
+}
+
+.repaso__lista > div[data-estado="error"] dd {
+  color: var(--rosa);
+}
+
+.repaso :focus-visible {
+  outline-color: var(--turquesa);
+}
+
+.repaso__boton {
+  display: none;
+}
+
+@media (min-width: 720px) {
+  .campos-dos {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+
+  .agenda-bloque {
+    grid-template-columns: 9.5rem 5.5rem minmax(0, 1fr) auto;
+    grid-template-areas: "dia hora medidor cupos";
+  }
+
+  .agenda-bloque meter {
+    width: 100%;
+  }
+}
+
+/* escritorio ancho: el repaso acompaña al formulario a la derecha */
+@media (min-width: 1280px) {
+  .contenido:has(.generar) {
+    max-width: 1260px;
+  }
+
+  .generar {
+    max-width: none;
+  }
+
+  .generar__rejilla {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 28px;
+    align-items: start;
+  }
+
+  .repaso {
+    position: sticky;
+    top: 24px;
+  }
+
+  .repaso__boton {
+    display: flex;
+  }
+
+  .js .generar:has(.repaso:not([hidden])) .generar__acciones {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .segmento:has(input:checked) {
+    border: 2px solid CanvasText;
+  }
+
+  .repaso__lista > div::before {
+    forced-color-adjust: none;
+  }
+}

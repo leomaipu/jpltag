@@ -42,8 +42,8 @@ Cada Juzgado emite tres tipos de carta, que se elige al subir la nómina:
 
 | Tipo | Qué dice | Agenda |
 |---|---|---|
-| Citación | Cita a prestar declaración en una fecha y hora (Art. 3° Ley 18.287) | Sí: asigna un bloque de `/agenda/` |
-| Citación y sentencia | Lo anterior + "si no concurre, será CONDENADO(A) al pago de N UTM por infracción" | Sí |
+| Citación | Cita a prestar declaración en una fecha y hora (Art. 3° Ley 18.287) | A elección: un bloque de `/agenda/` o las fechas escritas al generar |
+| Citación y sentencia | Lo anterior + "si no concurre, será CONDENADO(A) al pago de N UTM por infracción" | A elección |
 | Sentencia | Notifica la sentencia ya dictada (Art. 18° Ley 18.287); se indica la fecha de la sentencia al generar | No usa agenda ni gasta cupos |
 
 **El texto legal vive en el Word, no en el código.** Las 9 plantillas
@@ -144,12 +144,20 @@ patrón por subcadena tomaría `ROLMOP` como ROL. Una causa sin ROL sale
 filas vacías. `Reg N°` sigue en «folio carta trámite» mientras la nómina no
 lo traiga.
 
-**Agenda:** por ahora la generación de cartas no usa la agenda
-(`JPLTAG_AGENDA_ACTIVA`, apagada): no se toman cupos y toda citación,
-también la de «Citación y sentencia», sale «en fecha y hora a coordinar
-con el Juzgado». La pantalla de la Agenda sigue disponible para preparar
-bloques. Cuando la nómina traiga la fecha de citación se decidirá cómo
-volver a enlazarlas.
+**Agenda o fechas del Juzgado:** en cada generación de citaciones la persona
+elige de dónde sale la audiencia:
+
+- **Fechas del Juzgado** (por defecto): las escribe en el formulario, por
+  bloque de folios del ROL (`127795-129000 14/12/2026 09:30`) o por cantidad
+  de cartas (una fecha por línea + «Cartas por fecha»). La hora es opcional;
+  si se escribe, la carta dice «a las HH:MM hrs.». No se toman cupos.
+- **Agenda**: cada citación toma un cupo (fecha y hora) de `/agenda/`, una
+  por patente. Si los cupos libres no alcanzan para todas las cartas, no se
+  genera: el mensaje dice cuántos faltan y la nómina queda guardada para
+  seguir después de agregar bloques (o de cambiar a «Fechas del Juzgado»).
+  Ninguna carta sale «a coordinar».
+
+La sentencia no usa ninguna de las dos (pide la fecha de la sentencia).
 
 ### Plantillas con control de cambios y comentarios
 
@@ -241,9 +249,11 @@ N° de Carta y el seguimiento no dependen de cuántos se armen a la vez.
   de nuevo. La nómina queda guardada mientras tanto (12 h, solo para quien
   la subió): no hay que volver a subirla. Cada corrida guarda sus patentes
   (`GeneracionCartas.patentes`); las anteriores a este cambio no cuentan.
-- **«Citación y sentencia» sin cupo:** si la agenda no alcanza para todas
-  las patentes no se genera (condenaría por no concurrir a una audiencia
-  sin día). La «Citación» sola sigue saliendo «a coordinar».
+- **Agenda sin cupo para todas:** con «Agenda», si los cupos libres no
+  alcanzan para todas las cartas no se genera, ni «Citación» ni «Citación
+  y sentencia»: el mensaje dice cuántos faltan y la nómina queda guardada
+  (12 h) para seguir después de agregar bloques o de cambiar a «Fechas del
+  Juzgado».
 - **Paquetes que fallan:** sus cartas no quedan en el seguimiento, sus
   cupos vuelven a la agenda y la pantalla de resultado lo muestra; el
   detalle técnico va al registro del servidor.

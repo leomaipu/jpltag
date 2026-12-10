@@ -73,6 +73,25 @@ class OrigenAudienciaTest(TestCase):
         self.bloque.refresh_from_db()
         self.assertEqual(self.bloque.cupos_usados, 0)
 
+    def test_folios_con_rol_numero_solo_del_1er_jpl(self):
+        # La nómina del 1er JPL trae el ROL como número solo («7086573»):
+        # ese número es el folio y la carta toma la fecha y hora de su bloque.
+        a, b = _futura(60), _futura(61)
+        filas = [fila_nomina(pat="AAAA11", nro_parte="1", rol="7086573"),
+                 fila_nomina(pat="BBBB22", nro_parte="2", rol=7086596),   # celda numérica
+                 fila_nomina(pat="CCCC33", nro_parte="3", rol="7086600")]
+        datos = self._datos(fechas_audiencia=f"7086573-7086590 {a} 09:30\n7086591-7086596 {b}", reparto="FOLIOS")
+        datos["nomina"] = construir_nomina_xlsx(filas)
+        resp = self.client.post("/subir/", datos, follow=True)
+        texto = self._texto()
+        self.assertIn(f"el día {a}, a las 09:30 hrs.,", texto)
+        self.assertIn(f"el día {b}, bajo apercibimiento", texto)
+        # La tercera no cae en ningún bloque: se avisa, como siempre.
+        avisos = GeneracionCartas.objects.latest("pk").avisos
+        self.assertEqual(avisos.get("audiencia_sin_bloque"), 1)
+        self.assertEqual(avisos.get("audiencia_causas_fuera_de_bloques"), 1)
+        self.assertContains(resp, "1 patente sin ninguna causa dentro de los bloques de folios")
+
     def test_sin_hora_la_carta_queda_igual_que_antes(self):
         a = _futura(60)
         resp = self._subir(fechas_audiencia=a)

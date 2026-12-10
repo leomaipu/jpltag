@@ -136,8 +136,11 @@ firma. Con una plantilla propia más alta o más compacta, ajustar desde
 `/admin/`.
 
 **Rol:** el ROL de cada causa es el valor de la columna «ROL» de la nómina,
-con valores como `13Y95046/26` (juzgado + serie + folio / año), y la carta lo
-imprime tal cual (`motor/cartas.formatear_rol`). La columna se reconoce solo
+con valores como `13Y95046/26` (juzgado + serie + folio / año) o, en el 1er
+JPL, el número solo (`7086573`), y la carta lo imprime tal cual
+(`motor/cartas.formatear_rol`). Para las fechas de audiencia por bloques, el
+folio es el número tras la letra de la serie (`13Y95046/26` → 95046, `2026-Y-127795` →
+127795) o el ROL completo cuando es solo un número (`motor/audiencias.correlativo_rol`). La columna se reconoce solo
 por su encabezado completo (`ROL`, `ROL CAUSA`, `N° ROL`…; `CAUSA` sola no se toma, porque puede ser la descripción): un
 patrón por subcadena tomaría `ROLMOP` como ROL. Una causa sin ROL sale
 `PENDIENTE`, y la pantalla de resultado avisa cuando falta la columna o hay

@@ -19,11 +19,22 @@ class AudienciasTest(unittest.TestCase):
         self.assertEqual(correlativo_rol("13Y95046/26"), 95046)
         self.assertEqual(correlativo_rol("2026-Y11-259698"), 259698)
         self.assertEqual(correlativo_rol("2026-Z-877175"), 877175)
+        self.assertEqual(correlativo_rol("7086573"), 7086573)       # 1er JPL: el número solo
+        self.assertEqual(correlativo_rol(" 7086573 "), 7086573)
+        self.assertEqual(correlativo_rol("7086573\u200b"), 7086573)  # pegado desde Word
+        self.assertIsNone(correlativo_rol("9" * 5000))                # no es un ROL
+        self.assertIsNone(correlativo_rol("７０８６５７３"))            # solo dígitos ASCII
         self.assertIsNone(correlativo_rol("13-Y-95046-2026"))   # no se adivina
         self.assertIsNone(correlativo_rol("95046-2026"))
         self.assertEqual(correlativo_rol("PENDIENTE"), None)
         self.assertEqual(correlativo_rol(""), None)
         self.assertEqual(correlativo_rol(None), None)
+
+    def test_bloques_con_rol_numero_solo(self):
+        b = parsear_fechas_audiencia("7086573-7086590 14/12/2026 09:30\n7086591-7086596 15/12/2026", hoy=HOY)
+        self.assertEqual(cita_de_rol(b, "7086573"), (date(2026, 12, 14), "09:30"))
+        self.assertEqual(cita_de_rol(b, "7086596"), (date(2026, 12, 15), ""))
+        self.assertIsNone(cita_de_rol(b, "7086597"))
 
     def test_una_fecha_para_todo(self):
         b = parsear_fechas_audiencia("14/12/2026", hoy=HOY)

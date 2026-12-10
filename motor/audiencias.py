@@ -12,7 +12,8 @@ o una sola fecha para toda la nómina:
     14/12/2026 10:00
 
 El «folio» de una causa es el número de su ROL («2026-Y-127795» → 127795;
-«13Y95046/26» → 95046). Otras notaciones no se interpretan. Ambos extremos del bloque se incluyen.
+«13Y95046/26» → 95046; el 1er JPL usa el número solo: «7086573» → 7086573).
+Otras notaciones no se interpretan. Ambos extremos del bloque se incluyen.
 
 Cada cita es (fecha, hora) con hora "" (no se imprime) o "HH:MM".
 """
@@ -46,9 +47,12 @@ DIAS_MAXIMOS_ADELANTE = 366
 
 
 def correlativo_rol(rol):
-    """El folio de un ROL: «2026-Y-127795» → 127795, «13Y95046/26» → 95046.
+    """El folio de un ROL: «2026-Y-127795» → 127795, «13Y95046/26» → 95046,
+    «7086573» → 7086573 (el ROL es el número solo, como en el 1er JPL).
     None si el ROL no tiene ninguna de esas formas."""
-    texto = str(rol or "").strip()
+    texto = _limpio(rol).strip()
+    if texto.isdecimal() and texto.isascii() and len(texto) <= 18:
+        return int(texto)
     m = re.fullmatch(r"\d+\s*Y\s*(\d+)\s*/\s*\d+", texto, re.IGNORECASE)
     if m:
         return int(m.group(1))

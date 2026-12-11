@@ -173,7 +173,9 @@ AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = 0.5  # horas (30 min), igual que las otras apps del servidor
 AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
 AXES_LOCKOUT_TEMPLATE = "procesos/bloqueado.html"  # misma marca que el resto, en vez del texto plano de axes
-# "Operador1", "operador1" y "MAIPU\operador1" comparten el mismo cupo de intentos.
+# "Operador1", "operador1" y "MAIPU\operador1" comparten el mismo cupo de intentos. Rige aunque el
+# directorio esté apagado: el único cambio de comportamiento en ese caso, y es más estricto (dos
+# cuentas locales que solo difieren en mayúsculas comparten el cupo de axes).
 AXES_USERNAME_CALLABLE = "ingreso_directorio.django.axes.usuario_para_axes"
 
 # ──────────────────────────────────────────────────────────────────────────

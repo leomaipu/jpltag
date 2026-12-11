@@ -89,7 +89,11 @@ class IngresoDirectorioTest(TestCase):
         resp = self.ingresar("ana.perez", "otra")
         self.assertFalse(resp.wsgi_request.user.is_authenticated)
 
-    def test_las_cuentas_locales_siguen_entrando_sin_tocar_el_ad(self):
+    def test_una_cuenta_local_homonima_entra_con_su_clave_sin_tocar_el_ad(self):
+        # operador1 existe también en el AD: igual es local (sin vínculo) y su clave no va al AD.
+        self.ad.cuentas["operador1"] = self.ad.cuentas["ana.perez"].__class__(
+            dn="CN=operador1,DC=maipu,DC=cl", usuario="operador1", guid=str(uuid.uuid4())
+        )
         crear_usuario("operador1", juzgado=crear_juzgado())
         resp = self.ingresar("operador1", CONTRASENA_PRUEBA)
         self.assertTrue(resp.wsgi_request.user.is_authenticated)

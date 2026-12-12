@@ -19,6 +19,8 @@ from pathlib import Path
 import environ
 from ingreso_directorio.django.ajustes import ajustes_desde_entorno, backends_de_autenticacion
 
+from config.clave_secreta import resolver_clave_secreta
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # `manage.py test`: sin worker, sin manifiesto de estáticos, registro en silencio.
@@ -32,8 +34,11 @@ environ.Env.read_env(BASE_DIR / ".env")
 # ──────────────────────────────────────────────────────────────────────────
 # Seguridad básica
 # ──────────────────────────────────────────────────────────────────────────
-SECRET_KEY = env("DJANGO_SECRET_KEY", default="clave-insegura-solo-para-desarrollo-local")
 DEBUG = env("DJANGO_DEBUG")
+# Sin clave propia, solo arranca con DEBUG o en pruebas (config/clave_secreta.py).
+SECRET_KEY = resolver_clave_secreta(
+    env("DJANGO_SECRET_KEY", default=""), debug=DEBUG, en_pruebas=EN_PRUEBAS
+)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 # Igual que Soporte Existencias: se puede fijar explícitamente con
 # DJANGO_CSRF_TRUSTED_ORIGINS (lista separada por comas, con esquema,

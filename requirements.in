@@ -11,7 +11,7 @@
 #
 # CSP: no se usa el paquete django-csp — Django 6.1 trae su propio
 # middleware de Content-Security-Policy (ver config/settings.py).
-Django==6.1.1
+Django==6.1.4
 # python:3.13-slim (base del Dockerfile) no trae el paquete de sistema
 # tzdata, y la imagen no instala nada por apt — sin esto, USE_TZ=True con
 # TIME_ZONE="America/Santiago" fallaría al primer uso con

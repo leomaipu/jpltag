@@ -35,7 +35,7 @@ sentry-sdk==2.18.0
 # estaba instalado por otra vía, y manage.py test pasa igual con cache
 # en memoria — solo se notó al construir la imagen de verdad con
 # JPLTAG_PRUEBAS, que instala estrictamente lo que dice este archivo.
-Pillow==12.3.0
+Pillow==13.0.0
 # django.core.cache.backends.redis.RedisCache (ver config/settings.py,
 # se activa cuando hay VALKEY_URL) necesita este paquete para conectarse
 # — Valkey habla el protocolo de Redis, así que redis-py funciona igual.

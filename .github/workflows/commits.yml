@@ -4,7 +4,7 @@ name: commits
 # para la versión ni sale en el CHANGELOG. Ver CONTRIBUTING.md.
 on:
   pull_request:
-    branches: [main]
+    branches: [Dev]
 
 permissions:
   contents: read

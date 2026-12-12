@@ -6,7 +6,7 @@
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": false,
   "pull-request-title-pattern": "chore: versión ${version}",
-  "pull-request-header": "Versión nueva de jpltag, armada por release-please a partir de los commits que entraron a main. Al mergear este PR se crean el tag y el release en GitHub; se publica en el servidor desde ese tag (DESPLIEGUE.md).",
+  "pull-request-header": "Versión nueva de jpltag, armada por release-please a partir de los commits que entraron a Dev. Al mergear este PR se crean el tag y el release en GitHub; ese tag se publica en el servidor (DESPLIEGUE.md) y, probado, pasa a main.",
   "changelog-sections": [
     {
       "type": "feat",

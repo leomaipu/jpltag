@@ -6,4 +6,4 @@ No se edita a mano: la sube release-please (.github/workflows/version.yml) segú
 commit que entran a Dev (feat: sube MENOR, fix: sube PARCHE). Ver CONTRIBUTING.md.
 """
 
-VERSION = "1.1.1"  # x-release-please-version
+VERSION = "1.1.2"  # x-release-please-version

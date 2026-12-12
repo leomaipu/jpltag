@@ -1,0 +1,31 @@
+name: commits
+
+# release-please calcula la versión con estos mensajes: un commit sin «tipo: descripción» no cuenta
+# para la versión ni sale en el CHANGELOG. Ver CONTRIBUTING.md.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  formato:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: "mensajes de commit con el formato «tipo: descripción»"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          formato='^(feat|fix|perf|revert|docs|style|refactor|test|build|ci|chore)(\([^)]+\))?!?: .+'
+          malos=$(git log --no-merges --format='%s' "$BASE..$HEAD" | grep -vE "$formato" || true)
+          if [ -n "$malos" ]; then
+            echo "::error::Commits sin el formato «tipo: descripción» (ver CONTRIBUTING.md):"
+            echo "$malos"
+            exit 1
+          fi

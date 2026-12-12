@@ -1,0 +1,28 @@
+name: Versión
+
+# Cada vez que algo entra a main, release-please lee los mensajes de commit nuevos (feat:, fix:…) y
+# mantiene abierto un PR «chore: versión X.Y.Z» que sube config/version.py y escribe el CHANGELOG.
+# Al mergear ese PR crea el tag vX.Y.Z y su release. Ver CONTRIBUTING.md.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: version
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        with:
+          target-branch: main
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

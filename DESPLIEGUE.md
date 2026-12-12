@@ -157,7 +157,7 @@ cubierto por esta decisión.
 ## 1. Variables que de verdad lee `config/settings.py`
 
 ```
-DJANGO_SECRET_KEY            # generada una sola vez por el script (64 bytes al azar)
+DJANGO_SECRET_KEY            # generada una sola vez por el script (64 bytes al azar); obligatoria: sin ella (o con la de desarrollo) y DEBUG apagado, la app no arranca
 DJANGO_DEBUG=False
 DJANGO_ALLOWED_HOSTS=jpltag.maiproject.cl,localhost,127.0.0.1
 DATABASE_URL                 # la genera maipu-nueva-bd jpltag (PostgreSQL vía PgBouncer)

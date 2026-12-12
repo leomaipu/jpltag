@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.1](https://github.com/leomaipu/jpltag/compare/v1.1.0...v1.1.1) (2026-12-12)
+
+
+### Corregido
+
+* **seguridad:** Pillow 13.0.0 (CVE-2026-128066) ([d93e3ab](https://github.com/leomaipu/jpltag/commit/d93e3ab8180f0d30502e0fe312742cb0c028ae52))
+* **seguridad:** Pillow 13.0.0 (CVE-2026-128066) ([863b31b](https://github.com/leomaipu/jpltag/commit/863b31b7d9a99bbaa6863c1d7c57e554504d1a44))
+
 ## [1.1.0](https://github.com/leomaipu/jpltag/compare/v1.0.0...v1.1.0) (2026-12-12)
 
 

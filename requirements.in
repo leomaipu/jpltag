@@ -64,5 +64,4 @@ docxcompose==2.2.0
 pypdf==6.17.0
 # Ingreso con la cuenta de red municipal (AD por LDAPS): librería común de los sistemas municipales
 # (repo ingreso-directorio). Trae ldap3 (LGPL-3.0, Python puro). Se instala como rueda fijada por hash.
-# PENDIENTE: publicar la v0.1.0 y regenerar requirements.txt con pip-compile antes de fusionar.
 ingreso-directorio @ https://github.com/leomaipu/ingreso-directorio/releases/download/v0.1.0/ingreso_directorio-0.1.0-py3-none-any.whl

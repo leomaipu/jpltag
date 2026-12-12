@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.2](https://github.com/leomaipu/jpltag/compare/v1.1.1...v1.1.2) (2026-12-12)
+
+
+### Corregido
+
+* **seguridad:** certifi 2026.10.18 (PYSEC-2026-4320) ([b7fb49f](https://github.com/leomaipu/jpltag/commit/b7fb49f0db094851b79d329b5adcdb8844187b56))
+* **seguridad:** no arrancar en producción sin SECRET_KEY propia ([7915d5f](https://github.com/leomaipu/jpltag/commit/7915d5fd2c743b230f486eb449a99c0f1ca02055))
+
 ## [1.1.1](https://github.com/leomaipu/jpltag/compare/v1.1.0...v1.1.1) (2026-12-12)
 
 

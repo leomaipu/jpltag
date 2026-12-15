@@ -1530,6 +1530,12 @@ meter:-moz-meter-sub-sub-optimum::-moz-meter-bar { background: var(--magenta); }
   color: var(--tinta-3);
 }
 
+/* La versión, igual que en .pie: la pantalla de ingreso reemplaza el bloque que la trae. */
+.ingreso__version {
+  color: var(--tinta-3);
+  font-size: 0.8rem;
+}
+
 /* hoja de ejemplo: "una carta por patente" */
 .hoja {
   position: relative;

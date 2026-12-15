@@ -35,6 +35,8 @@
       <span>Tras 5 intentos fallidos se bloquea el acceso por 30 minutos. Si no puedes ingresar, pide ayuda a un Administrador.</span>
       {% endif %}
     </p>
+    {# footer dentro de un div: los lectores de pantalla lo reconocen como pie, como el de base.html #}
+    <footer class="ingreso__version">{% include "procesos/_pie_version.html" %}</footer>
   </div>
 
   <section class="ingreso__escena" aria-label="Qué hace jpltag">

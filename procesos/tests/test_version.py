@@ -27,3 +27,12 @@ class VersionTest(TestCase):
         self.client.force_login(usuario)
         respuesta = self.client.get("/", follow=True)
         self.assertContains(respuesta, f"jpltag v{VERSION}")
+
+    def test_se_ve_en_la_pantalla_de_ingreso(self):
+        # login.html reemplaza el bloque «cuerpo» de base.html, que trae el pie: la versión va aparte.
+        respuesta = self.client.get("/ingresar/")
+        self.assertContains(respuesta, f"jpltag v{VERSION}", count=1)
+
+    def test_las_paginas_de_error_heredan_el_pie(self):
+        respuesta = self.client.get("/no-existe/")
+        self.assertContains(respuesta, f"jpltag v{VERSION}", status_code=404)

@@ -127,11 +127,12 @@ Qué hace, en orden:
 Uso en el servidor, junto a los demás scripts:
 
 ```bash
-# en el repositorio, generar el tarball de la versión a publicar
-git archive --format=tar.gz --prefix=jpltag/ -o jpltag-$(git rev-parse --short HEAD).tar.gz HEAD
+# en el repositorio, generar el tarball de la versión a publicar: SIEMPRE desde su tag (ver
+# CONTRIBUTING.md), nunca desde un commit suelto. Ej.: VERSION=v1.0.0
+git fetch --tags && git archive --format=tar.gz --prefix=jpltag/ -o jpltag-$VERSION.tar.gz "$VERSION"
 
 # copiarlo junto al script, a ~/maiproject-scripts
-scp 13-app-jpltag.sh jpltag-<commit>.tar.gz maiproject:~/maiproject-scripts/
+scp 13-app-jpltag.sh jpltag-<versión>.tar.gz maiproject:~/maiproject-scripts/
 
 # en el servidor
 cd ~/maiproject-scripts && sudo bash 13-app-jpltag.sh 2>&1 | tee resultado-13.txt
@@ -156,7 +157,7 @@ cubierto por esta decisión.
 ## 1. Variables que de verdad lee `config/settings.py`
 
 ```
-DJANGO_SECRET_KEY            # generada una sola vez por el script (64 bytes al azar)
+DJANGO_SECRET_KEY            # generada una sola vez por el script (64 bytes al azar); obligatoria: sin ella (o con la de desarrollo) y DEBUG apagado, la app no arranca
 DJANGO_DEBUG=False
 DJANGO_ALLOWED_HOSTS=jpltag.maiproject.cl,localhost,127.0.0.1
 DATABASE_URL                 # la genera maipu-nueva-bd jpltag (PostgreSQL vía PgBouncer)

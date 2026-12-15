@@ -13,6 +13,7 @@
       <form class="bloque" method="post">
         {% csrf_token %}
         {% if form.non_field_errors %}<div class="campo" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% if ingreso_con_directorio %}<p class="texto-chico">Ingresa con tu usuario y clave de red municipal, los mismos de Windows.</p>{% endif %}
         <div class="campo">
           <label for="{{ form.username.id_for_label }}">Usuario</label>
           {{ form.username }}
@@ -28,7 +29,11 @@
     </main>
     <p class="acceso-nota">
       <svg class="ico" aria-hidden="true"><use href="{% static 'procesos/img/icons.svg' %}#candado"/></svg>
+      {% if ingreso_con_directorio %}
+      <span>Tras {{ max_fallos_directorio }} claves erróneas se bloquea el ingreso por un rato, para proteger tu cuenta de Windows. Si no puedes ingresar, pide ayuda a un Administrador.</span>
+      {% else %}
       <span>Tras 5 intentos fallidos se bloquea el acceso por 30 minutos. Si no puedes ingresar, pide ayuda a un Administrador.</span>
+      {% endif %}
     </p>
   </div>
 

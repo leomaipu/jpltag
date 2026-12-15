@@ -1,0 +1,75 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "include-v-in-tag": true,
+  "include-component-in-tag": false,
+  "bump-minor-pre-major": true,
+  "bump-patch-for-minor-pre-major": false,
+  "pull-request-title-pattern": "chore: versión ${version}",
+  "pull-request-header": "Versión nueva de jpltag, armada por release-please a partir de los commits que entraron a Dev. Al mergear este PR se crean el tag y el release en GitHub; ese tag se publica en el servidor (DESPLIEGUE.md) y, probado, pasa a main.",
+  "changelog-sections": [
+    {
+      "type": "feat",
+      "section": "Agregado"
+    },
+    {
+      "type": "fix",
+      "section": "Corregido"
+    },
+    {
+      "type": "perf",
+      "section": "Rendimiento"
+    },
+    {
+      "type": "revert",
+      "section": "Revertido"
+    },
+    {
+      "type": "docs",
+      "section": "Documentación",
+      "hidden": true
+    },
+    {
+      "type": "style",
+      "section": "Formato",
+      "hidden": true
+    },
+    {
+      "type": "refactor",
+      "section": "Reorganización del código",
+      "hidden": true
+    },
+    {
+      "type": "test",
+      "section": "Pruebas",
+      "hidden": true
+    },
+    {
+      "type": "build",
+      "section": "Construcción",
+      "hidden": true
+    },
+    {
+      "type": "ci",
+      "section": "Integración continua",
+      "hidden": true
+    },
+    {
+      "type": "chore",
+      "section": "Mantenimiento",
+      "hidden": true
+    }
+  ],
+  "packages": {
+    ".": {
+      "package-name": "jpltag",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "config/version.py"
+        }
+      ]
+    }
+  }
+}

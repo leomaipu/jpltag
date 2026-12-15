@@ -17,6 +17,9 @@ import sys
 from pathlib import Path
 
 import environ
+from ingreso_directorio.django.ajustes import ajustes_desde_entorno, backends_de_autenticacion
+
+from config.clave_secreta import resolver_clave_secreta
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -31,8 +34,11 @@ environ.Env.read_env(BASE_DIR / ".env")
 # ──────────────────────────────────────────────────────────────────────────
 # Seguridad básica
 # ──────────────────────────────────────────────────────────────────────────
-SECRET_KEY = env("DJANGO_SECRET_KEY", default="clave-insegura-solo-para-desarrollo-local")
 DEBUG = env("DJANGO_DEBUG")
+# Sin clave propia, solo arranca con DEBUG o en pruebas (config/clave_secreta.py).
+SECRET_KEY = resolver_clave_secreta(
+    env("DJANGO_SECRET_KEY", default=""), debug=DEBUG, en_pruebas=EN_PRUEBAS
+)
 ALLOWED_HOSTS = env.list("DJANGO_ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 # Igual que Soporte Existencias: se puede fijar explícitamente con
 # DJANGO_CSRF_TRUSTED_ORIGINS (lista separada por comas, con esquema,
@@ -81,6 +87,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "axes",
+    "ingreso_directorio.django",
     "nucleo",
     "procesos",
 ]
@@ -98,9 +105,14 @@ MIDDLEWARE = [
     "axes.middleware.AxesMiddleware",
 ]
 
+# Ingreso con la cuenta de red municipal (AD por LDAPS), con la librería común ingreso-directorio
+# (ver su docs/integrar-en-django.md). Apagado por defecto: sin DIRECTORIO_HABILITADO=true los
+# backends quedan como siempre (axes + ModelBackend). Con él habilitado exige VALKEY_URL (el tope
+# de intentos por cuenta vive en la caché compartida) o la app no arranca.
+INGRESO_DIRECTORIO = ajustes_desde_entorno()
 AUTHENTICATION_BACKENDS = [
-    "axes.backends.AxesStandaloneBackend",
-    "django.contrib.auth.backends.ModelBackend",
+    "axes.backends.AxesStandaloneBackend",  # siempre primero
+    *backends_de_autenticacion(INGRESO_DIRECTORIO),
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -166,6 +178,10 @@ AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = 0.5  # horas (30 min), igual que las otras apps del servidor
 AXES_LOCKOUT_PARAMETERS = ["username", "ip_address"]
 AXES_LOCKOUT_TEMPLATE = "procesos/bloqueado.html"  # misma marca que el resto, en vez del texto plano de axes
+# "Operador1", "operador1" y "MAIPU\operador1" comparten el mismo cupo de intentos. Rige aunque el
+# directorio esté apagado: el único cambio de comportamiento en ese caso, y es más estricto (dos
+# cuentas locales que solo difieren en mayúsculas comparten el cupo de axes).
+AXES_USERNAME_CALLABLE = "ingreso_directorio.django.axes.usuario_para_axes"
 
 # ──────────────────────────────────────────────────────────────────────────
 # Seguridad de navegación: sin CDN, todo autoalojado (regla de la plataforma)
@@ -281,7 +297,7 @@ LOGGING = {
     "handlers": {"consola": {"class": "logging.StreamHandler", "formatter": "simple"}},
     "loggers": {
         nombre: {"handlers": ["consola"], "level": env("JPLTAG_LOG_NIVEL", default="WARNING" if EN_PRUEBAS else "INFO"), "propagate": True}
-        for nombre in ("procesos", "motor")
+        for nombre in ("procesos", "motor", "ingreso_directorio")
     },
 }
 

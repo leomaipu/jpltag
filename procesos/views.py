@@ -74,6 +74,16 @@ class IngresarView(LoginView):
     authentication_form = IngresarForm
     redirect_authenticated_user = True
 
+    def get_context_data(self, **kwargs):
+        # Con el ingreso por directorio, se entra con la cuenta de red (la de Windows) y el tope de
+        # intentos es el de la cuenta, no el de axes.
+        directorio = settings.INGRESO_DIRECTORIO
+        return super().get_context_data(
+            **kwargs,
+            ingreso_con_directorio=directorio["HABILITADO"],
+            max_fallos_directorio=directorio["MAX_FALLOS_POR_CUENTA"],
+        )
+
 
 class PanelView(PerfilRequeridoMixin, View):
     def get(self, request):

@@ -35,7 +35,7 @@ sentry-sdk==2.18.0
 # estaba instalado por otra vía, y manage.py test pasa igual con cache
 # en memoria — solo se notó al construir la imagen de verdad con
 # JPLTAG_PRUEBAS, que instala estrictamente lo que dice este archivo.
-Pillow==12.3.0
+Pillow==13.0.0
 # django.core.cache.backends.redis.RedisCache (ver config/settings.py,
 # se activa cuando hay VALKEY_URL) necesita este paquete para conectarse
 # — Valkey habla el protocolo de Redis, así que redis-py funciona igual.
@@ -62,3 +62,6 @@ docxcompose==2.2.0
 # corre dentro de la imagen, que instala estrictamente este archivo.
 # Licencia BSD-3-Clause; sin dependencias en Python 3.13.
 pypdf==6.21.4
+# Ingreso con la cuenta de red municipal (AD por LDAPS): librería común de los sistemas municipales
+# (repo ingreso-directorio). Trae ldap3 (LGPL-3.0, Python puro). Se instala como rueda fijada por hash.
+ingreso-directorio @ https://github.com/leomaipu/ingreso-directorio/releases/download/v0.1.0/ingreso_directorio-0.1.0-py3-none-any.whl

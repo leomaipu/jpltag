@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.3](https://github.com/leomaipu/jpltag/compare/v1.1.2...v1.1.3) (2026-12-15)
+
+
+### Corregido
+
+* la versión también se ve en la pantalla de ingreso ([113c788](https://github.com/leomaipu/jpltag/commit/113c788fd3120562573ccaccc6fbb2593a6af8b3))
+* la versión también se ve en la pantalla de ingreso ([5a9e3a5](https://github.com/leomaipu/jpltag/commit/5a9e3a5236e893a0fcf4ccb9fb848e911f3889b1))
+
 ## [1.1.2](https://github.com/leomaipu/jpltag/compare/v1.1.1...v1.1.2) (2026-12-12)
 
 

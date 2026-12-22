@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 from ingreso_directorio.django.ajustes import ajustes_desde_entorno, backends_de_autenticacion
 
 from config.clave_secreta import resolver_clave_secreta
@@ -300,6 +301,19 @@ LOGGING = {
         for nombre in ("procesos", "motor", "ingreso_directorio")
     },
 }
+
+# UTM desde el servicio municipal maipu-indicadores (motor/utm.py): tiene prioridad
+# sobre la key propia de la CMF. El token se lee de un archivo (INDICADORES_TOKEN_FILE)
+# o del .env. Con URL y sin token no se arranca: la pantalla fallaría siempre.
+INDICADORES_URL = env("INDICADORES_URL", default="").strip()
+_ruta_token = env("INDICADORES_TOKEN_FILE", default="") if INDICADORES_URL else ""
+INDICADORES_TOKEN = (
+    Path(_ruta_token).read_text(encoding="utf-8") if _ruta_token else env("INDICADORES_TOKEN", default="")
+).strip()
+if INDICADORES_URL and not (INDICADORES_TOKEN and INDICADORES_URL.startswith(("http://", "https://"))):
+    raise ImproperlyConfigured(
+        "INDICADORES_URL exige una URL http(s) y un token (INDICADORES_TOKEN_FILE o INDICADORES_TOKEN)."
+    )
 
 # API key de la CMF para consultar la UTM (motor/utm.py). Sin ella se usa
 # mindicador.cl. Es un secreto: se lee de un archivo que solo recibe el proceso

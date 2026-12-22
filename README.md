@@ -280,8 +280,11 @@ al confirmar, porque define el monto de cada multa. Lo confirmado viaja firmado
 para que no se pueda alterar, y si un juzgado cambió mientras se revisaba no se
 guarda nada.
 
-- **Fuente:** la API oficial de la CMF si hay key (`CMF_API_KEY_FILE` o
-  `CMF_API_KEY`); si no, mindicador.cl. Otra fuente es otro adaptador en
+- **Fuente:** el servicio municipal `maipu-indicadores` si está `INDICADORES_URL` (con
+  `INDICADORES_TOKEN_FILE` o `INDICADORES_TOKEN`); si no, la API oficial de la CMF con key
+  propia (`CMF_API_KEY_FILE` o `CMF_API_KEY`); si tampoco, mindicador.cl. La constancia
+  guarda el origen del valor: «CMF» o «registro manual». Si el servicio falla no se cambia
+  de fuente: se conserva el valor guardado. Otra fuente es otro adaptador en
   `motor/utm.py`. Sin el valor del mes en curso, la pantalla no ofrece confirmar.
 - **La key es un secreto:** la CMF la recibe en la URL, así que ningún error conserva
   esa URL, no se siguen redirecciones y las peticiones salientes no van a GlitchTip.

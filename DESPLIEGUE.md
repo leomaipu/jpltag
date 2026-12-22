@@ -480,7 +480,12 @@ equivalente más cercano posible: un entorno virtual nuevo con
 Valkey/Redis real (`cache.set`/`cache.get` de ida y vuelta) funcionan,
 y la suite completa (52 pruebas) sigue en verde.
 
-**Módulo 4 (UTM):** `/plantilla/utm/` consulta `api.cmfchile.cl` por HTTPS si hay
+**Módulo 4 (UTM) con `maipu-indicadores`:** definir `INDICADORES_URL` e
+`INDICADORES_TOKEN_FILE` y unir **solo `web`** a la red Docker interna `maipu-indicadores`.
+Con eso `web` ya no necesita la key de la CMF ni salida a Internet para la UTM. Volver
+atrás es quitar `INDICADORES_URL` y reiniciar.
+
+**Módulo 4 (UTM) sin el servicio:** `/plantilla/utm/` consulta `api.cmfchile.cl` por HTTPS si hay
 key (`CMF_API_KEY_FILE` o `CMF_API_KEY`), o `mindicador.cl` si no la hay. El contenedor `web`
 necesita salida a ese destino; el worker no la usa. Sin la key, la app sigue
 funcionando con la fuente pública. Si la pantalla dice «No se pudo consultar», el

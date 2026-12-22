@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0](https://github.com/leomaipu/jpltag/compare/v1.1.3...v1.2.0) (2026-12-22)
+
+
+### Agregado
+
+* **utm:** valor de la UTM desde el servicio municipal maipu-indicadores ([a2f470e](https://github.com/leomaipu/jpltag/commit/a2f470e5da6692986321171846b0c1c068f7f143))
+* **utm:** valor de la UTM desde maipu-indicadores ([bf98a1b](https://github.com/leomaipu/jpltag/commit/bf98a1bc5d85c03b352e2c7a4e178c50a0fbe655))
+
 ## [1.1.3](https://github.com/leomaipu/jpltag/compare/v1.1.2...v1.1.3) (2026-12-15)
 
 

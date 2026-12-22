@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from motor.cartas import fmt_pesos
 from motor.fechas_en_letras import MESES
-from motor.utm import ErrorConsultaUTM, FuenteCMF, FuenteMindicador, ValorUTM
+from motor.utm import ErrorConsultaUTM, FuenteCMF, FuenteIndicadores, FuenteMindicador, ValorUTM
 from nucleo.models import ConflictoUTM, ConstanciaUTM
 
 logger = logging.getLogger(__name__)
@@ -77,8 +77,12 @@ def _mismo_mes(a, b):
 
 
 def fuente_configurada():
-    """Con key de la CMF se usa su API oficial. Sin ella sigue la fuente pública,
-    para no romper las instalaciones que no la tienen."""
+    """El servicio municipal si está configurado: así la key de la CMF vive en un solo
+    lugar. Sin él, la API de la CMF con key propia, o la fuente pública, para no romper
+    las instalaciones que todavía no lo tienen. Si el servicio falla no se pasa a otra
+    fuente: la pantalla lo dice y se conserva el valor guardado."""
+    if settings.INDICADORES_URL:
+        return FuenteIndicadores(settings.INDICADORES_URL, settings.INDICADORES_TOKEN)
     if settings.CMF_API_KEY:
         return FuenteCMF(settings.CMF_API_KEY)
     return FuenteMindicador()
@@ -91,7 +95,7 @@ def consultar_vigente(hoy=None, fresco=False):
     mínimo entre intentos, y un fallo no reemplaza a un valor bueno ya obtenido."""
     hoy = hoy or timezone.localdate()
     fuente = fuente_configurada()
-    clave = f"utm:vigente:{fuente.nombre}:{hoy:%Y-%m}"
+    clave = f"utm:vigente:{type(fuente).__name__}:{hoy:%Y-%m}"
     guardado = cache.get(clave)
     if guardado is not None and not (fresco and cache.add(f"{clave}:fresco", True, ENTRE_REINTENTOS_SEGUNDOS)):
         return guardado
@@ -113,7 +117,7 @@ def consultar_serie(consulta, hoy=None):
     complemento: si falla, la pantalla sigue sin el gráfico."""
     hoy = hoy or timezone.localdate()
     fuente = fuente_configurada()
-    clave = f"utm:serie:{fuente.nombre}:{hoy:%Y-%m}"
+    clave = f"utm:serie:{type(fuente).__name__}:{hoy:%Y-%m}"
     serie = cache.get(clave)
     if serie is None:
         try:

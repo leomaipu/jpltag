@@ -17,7 +17,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 
 from config.observabilidad import sin_migas_http
-from motor.utm import ErrorConsultaUTM, FuenteCMF, FuenteMindicador, ValorUTM
+from motor.utm import ErrorConsultaUTM, FuenteCMF, FuenteIndicadores, FuenteMindicador, ValorUTM
 from nucleo.models import ConflictoUTM, ConstanciaUTM, Rol
 from procesos import utm, utm_grafico
 
@@ -406,7 +406,21 @@ class EstadoTest(BaseUTM):
         self.assertContains(resp, URL)
 
 
+@override_settings(INDICADORES_URL="")
 class FuenteConfiguradaTest(TestCase):
+    @override_settings(INDICADORES_URL="http://maipu-indicadores:8000", INDICADORES_TOKEN="token", CMF_API_KEY=KEY)
+    def test_el_servicio_municipal_tiene_prioridad(self):
+        self.assertIsInstance(utm.fuente_configurada(), FuenteIndicadores)
+
+    @override_settings(INDICADORES_URL="http://maipu-indicadores:8000", INDICADORES_TOKEN="token", CMF_API_KEY=KEY)
+    def test_si_el_servicio_falla_no_se_consulta_otra_fuente(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        with patch.object(FuenteIndicadores, "vigente", side_effect=ErrorConsultaUTM("sin conexión")), \
+                patch.object(FuenteCMF, "vigente") as cmf:
+            self.assertIsNone(utm.consultar_vigente()[0])
+        cmf.assert_not_called()
+
     @override_settings(CMF_API_KEY=KEY)
     def test_con_key_usa_la_cmf(self):
         self.assertIsInstance(utm.fuente_configurada(), FuenteCMF)

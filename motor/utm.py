@@ -5,7 +5,9 @@ Este módulo solo consulta: no conoce Django ni guarda nada. El valor define el
 monto de cada multa, así que ante cualquier duda falla en vez de adivinar, y una
 persona lo confirma antes de guardarlo (ver procesos/utm.py).
 
-Dos adaptadores detrás del mismo puerto (FuenteUTM):
+Tres adaptadores detrás del mismo puerto (FuenteUTM):
+  - FuenteIndicadores: servicio municipal maipu-indicadores, el único que consulta la
+    CMF y guarda su key. Es la fuente recomendada.
   - FuenteCMF: API oficial de la CMF. Exige una API key.
   - FuenteMindicador: pública, para instalaciones sin esa key.
 
@@ -25,6 +27,9 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
+
+from maipu_indicadores.cliente import ClienteIndicadores, ErrorIndicadores, SinValor
+from maipu_indicadores.dominio import Indicador
 
 # Tope de cada operación de red y de la descarga completa: un servidor lento no
 # debe retener un worker de gunicorn.
@@ -171,6 +176,54 @@ def _mas_reciente_vigente(valores, hoy, nombre):
 def _ultimos_meses(valores, hoy):
     vigentes = {v.vigente_desde: v for v in valores if v.vigente_desde <= hoy}
     return [vigentes[f] for f in sorted(vigentes)][-MESES_DE_SERIE:]
+
+
+def _meses_anteriores(hoy, cantidad):
+    """El día 1 de los últimos `cantidad` meses, del más antiguo al de `hoy`."""
+    actual = hoy.year * 12 + hoy.month - 1
+    return [date(m // 12, m % 12 + 1, 1) for m in range(actual - cantidad + 1, actual + 1)]
+
+
+class FuenteIndicadores:
+    """El valor llega con su origen (la CMF, o una persona que lo registró en el
+    servicio) y ese origen es el que queda en la constancia, no el nombre del servicio.
+
+    El cliente va sin caché: recordar respuestas y fallos ya lo hace procesos/utm.py,
+    y un valor de respaldo haría creer que se acaba de consultar."""
+
+    nombre = "Indicadores municipales"
+    ORIGENES = {"Manual": "registro manual"}
+
+    def __init__(self, url, token):
+        self._cliente = ClienteIndicadores(url, token)
+
+    def __repr__(self):
+        return "FuenteIndicadores()"
+
+    def _en_fecha(self, fecha):
+        """El valor que rige en `fecha`, o None si el servicio no tiene ninguno."""
+        try:
+            valor = self._cliente.en_fecha(Indicador.UTM, fecha).valor
+            pesos = valor.valor
+            if pesos != int(pesos):
+                raise ValueError("la UTM no tiene centavos")
+            return _construir(int(pesos), valor.fecha, self.ORIGENES.get(valor.fuente, valor.fuente))
+        except SinValor:
+            return None
+        except ErrorIndicadores as exc:
+            mensaje = str(exc)
+        except ValueError:
+            mensaje = f"{self.nombre} respondió con un valor inesperado."
+        raise ErrorConsultaUTM(mensaje)
+
+    def vigente(self, hoy):
+        valor = self._en_fecha(hoy)
+        return _mas_reciente_vigente([valor] if valor else [], hoy, self.nombre)
+
+    def serie(self, hoy):
+        # Un mes sin publicar repite el anterior; _ultimos_meses deja uno por mes.
+        valores = [self._en_fecha(mes) for mes in _meses_anteriores(hoy, MESES_DE_SERIE)]
+        return _ultimos_meses([v for v in valores if v], hoy)
 
 
 class FuenteCMF:

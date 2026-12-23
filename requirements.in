@@ -65,3 +65,6 @@ pypdf==6.21.4
 # Ingreso con la cuenta de red municipal (AD por LDAPS): librería común de los sistemas municipales
 # (repo ingreso-directorio). Trae ldap3 (LGPL-3.0, Python puro). Se instala como rueda fijada por hash.
 ingreso-directorio @ https://github.com/leomaipu/ingreso-directorio/releases/download/v0.1.0/ingreso_directorio-0.1.0-py3-none-any.whl
+# UTM desde el servicio municipal maipu-indicadores (Apache-2.0, sin dependencias), la misma librería que usa
+# MaiReservas. Fijada por commit y hash mientras no tenga una versión publicada; después, usar vX.Y.Z.
+maipu-indicadores @ https://github.com/leomaipu/maipu-indicadores/archive/3f1d0fc2b8755fe9a464bb874a7e56c7fbbc0521.tar.gz
